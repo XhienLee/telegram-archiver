@@ -33,17 +33,17 @@ The first run asks for your phone number and login code. The login is stored in 
 List your chats with their IDs:
 
 ```
-python telegram_downloader.py --list
+python tg_archive.py --list
 ```
 
 Download:
 
 ```
-python telegram_downloader.py --all
-python telegram_downloader.py --all-groups
-python telegram_downloader.py --all-users
-python telegram_downloader.py --chats=-1001111111111,123456789,Maya
-python telegram_downloader.py --file chats.txt
+python tg_archive.py --all
+python tg_archive.py --all-groups
+python tg_archive.py --all-users
+python tg_archive.py --chats=-1001111111111,123456789,Maya
+python tg_archive.py --file chats.txt
 ```
 
 Use `--chats=...` with an equals sign. Group IDs start with `-`, and without the `=` they are read as options.
@@ -67,7 +67,7 @@ Options can be combined. `--chats` and `--file` add to each other and to `--all*
 
 Media kinds: `photo`, `video`, `video_note`, `gif`, `voice`, `audio`, `sticker`, `file`.
 
-Example: `python telegram_downloader.py --all --media photo,video --max-file-mb 100 --workers 6`
+Example: `python tg_archive.py --all --media photo,video --max-file-mb 100 --workers 6`
 
 ## Chat list file
 
