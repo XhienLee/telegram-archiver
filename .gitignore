@@ -2,6 +2,7 @@
 *.session
 *.session-journal
 tg_archive_session*
+tg_config.json
 
 # Downloaded data
 archive/
