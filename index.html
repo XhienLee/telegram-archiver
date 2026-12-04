@@ -33,6 +33,7 @@ input[type=search],input[type=date]{width:100%;padding:8px 10px;border-radius:6p
 .chat.on{background:var(--bg);box-shadow:inset 3px 0 var(--accent)}
 .av{flex:none;width:40px;height:40px;border-radius:50%;color:#fff;display:grid;place-items:center;font:600 1.05rem var(--serif)}
 .av.g{border-radius:9px}
+.av{overflow:hidden}.av img{width:100%;height:100%;object-fit:cover;display:block}
 .ci{min-width:0}.ci b,.ci span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #main{flex:1;display:flex;flex-direction:column;min-width:0;position:relative}
 #top{display:flex;align-items:center;gap:8px;padding:10px 16px;background:var(--pane);border-bottom:1px solid var(--line)}
@@ -58,6 +59,12 @@ input[type=search],input[type=date]{width:100%;padding:8px 10px;border-radius:6p
 .msg img{cursor:zoom-in}
 .msg .st{max-width:160px;cursor:default}.msg .vn{width:220px;height:220px;border-radius:50%;object-fit:cover}
 .msg audio{width:260px;max-width:100%}
+.album{display:grid;grid-template-columns:repeat(2,1fr);gap:3px;width:min(420px,70vw);margin:4px 0}
+.album.c3{grid-template-columns:repeat(3,1fr)}
+.album img,.album video{width:100%;aspect-ratio:1;object-fit:cover;max-height:none;margin:0}
+.album>:not(img):not(video){grid-column:1/-1}
+.lp{border-left:3px solid var(--accent);padding-left:8px;margin:4px 0;font-size:.85rem}
+.lp a{color:var(--accent);font-weight:600;overflow-wrap:anywhere}.lp div{color:var(--muted)}
 .tm{text-align:right;color:var(--muted);font-size:.72rem}
 .rx{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:0 7px;margin:2px 4px 0 0;font-size:.8rem}
 #panel{position:absolute;right:0;top:0;bottom:0;width:min(420px,100%);background:var(--pane);border-left:1px solid var(--line);display:flex;flex-direction:column;z-index:5}
@@ -86,7 +93,7 @@ input[type=search],input[type=date]{width:100%;padding:8px 10px;border-radius:6p
       <button class="btn" id="pickBtn">Open archive folder</button>
       <input type="file" id="pick" webkitdirectory multiple hidden>
       <input type="search" id="q" placeholder="Filter chats" aria-label="Filter chats">
-      <div class="tabs"><button data-t="all" class="on">All</button><button data-t="group">Groups</button><button data-t="user">People</button></div>
+      <div class="tabs"><button data-t="all" class="on">All</button><button data-t="group">Groups</button><button data-t="user">People</button><button data-t="channel">Channels</button></div>
     </header>
     <div id="list"></div>
   </aside>
@@ -140,6 +147,7 @@ async function loadFolder(files) {
     if (rel === 'meta.json') c.metaFile = f;
     else if (rel === 'pins.json') c.pinsFile = f;
     else if (rel === 'messages.jsonl' || rel === 'messages.json') c.file = f;
+    else if (rel === 'avatar.jpg') c.avatarFile = f;
     else if (rel.startsWith('media/')) c.media.set(rel, f);
   }
   chats = [];
@@ -190,9 +198,10 @@ function drawList() {
     d.className = 'chat' + (c === cur ? ' on' : ''); d.tabIndex = 0;
     d.innerHTML = '<div class="av"></div><div class="ci"><b></b><span class="sub"></span></div>';
     const av = d.firstChild; av.textContent = [...String(nm(c))][0] || '?'; av.style.background = 'hsl(' + hue(nm(c)) + ' 42% 36%)';
-    if (c.type === 'group') av.classList.add('g');
+    if (c.type !== 'user') av.classList.add('g');
+    if (c.avatarFile) { if (!c.avatarUrl) c.avatarUrl = URL.createObjectURL(c.avatarFile); const im = document.createElement('img'); im.src = c.avatarUrl; im.alt = ''; av.textContent = ''; av.append(im); }
     d.querySelector('b').textContent = nm(c);
-    d.querySelector('.sub').textContent = c.msgs ? c.msgs.length + ' messages' : (c.type === 'group' ? 'Group' : 'Person');
+    d.querySelector('.sub').textContent = c.msgs ? c.msgs.length + ' messages' : ({ group: 'Group', channel: 'Channel' }[c.type] || 'Person');
     d.onclick = () => openChat(c);
     d.onkeydown = e => { if (e.key === 'Enter') openChat(c); };
     box.append(d);
@@ -208,7 +217,7 @@ async function openChat(c) {
   $('#sub').textContent = c.msgs.length.toLocaleString() + ' messages';
   $('#pinsBtn').hidden = !(c.pins && c.pins.size);
   closePanel(); drawList();
-  hi = c.msgs.length; lo = Math.max(0, hi - STEP);
+  hi = c.msgs.length; lo = alignLo(Math.max(0, hi - STEP));
   show(); const box = $('#msgs'); box.scrollTop = box.scrollHeight;
 }
 $('#back').onclick = () => $('#app').classList.remove('chat');
@@ -259,7 +268,10 @@ function mediaEl(m) {
   return e;
 }
 
-function msgEl(m, prev) {
+function alignLo(i) { const ms = cur.msgs; while (i > 0 && ms[i].group && ms[i - 1].group === ms[i].group) i--; return i; }
+function alignHi(i) { const ms = cur.msgs; while (i > 0 && i < ms.length && ms[i].group && ms[i - 1].group === ms[i].group) i++; return i; }
+
+function msgEl(m, prev, album) {
   if (m.service) { const s = document.createElement('div'); s.className = 'svc'; s.id = 'm' + m.id; s.textContent = fmtT(m.date) + ' · ' + m.sender + ' · ' + m.service; return s; }
   const cont = prev && !prev.service && prev.sender === m.sender && !!prev.out === !!m.out && !m.fwd && !m.reply_to && (new Date(m.date) - new Date(prev.date)) < 300000;
   const d = document.createElement('div'); d.className = 'msg' + (m.out ? ' out' : '') + (cont ? ' cont' : ''); d.id = 'm' + m.id;
@@ -271,11 +283,25 @@ function msgEl(m, prev) {
     const e = add('div', 'rep', r ? r.sender + ': ' + ((r.text || (r.kind ? '[' + r.kind + ']' : '')).slice(0, 80)) : 'Reply to a message that is not in the archive');
     if (r) e.onclick = () => jump(r.id);
   }
-  const me = mediaEl(m); if (me) d.append(me);
-  if (m.html) { const t = rich(m.html); t.className = 'txt'; d.append(t); }
-  else if (m.text) add('div', 'txt', m.text);
+  const grp = album && album.length > 1 ? album : [m];
+  if (grp.length > 1) {
+    const box = add('div', 'album' + (grp.length >= 5 ? ' c3' : ''));
+    for (const x of grp) { const e = mediaEl(x); if (e) box.append(e); }
+    for (const x of grp.slice(1)) { const a = document.createElement('span'); a.id = 'm' + x.id; d.append(a); }
+  } else { const me = mediaEl(m); if (me) d.append(me); }
+  const tx = grp.find(x => x.html || x.text) || m;
+  if (tx.html) { const t = rich(tx.html); t.className = 'txt'; d.append(t); }
+  else if (tx.text) add('div', 'txt', tx.text);
   if (m.extra) add('div', 'sub', m.extra);
-  if (m.reactions && m.reactions.length) { const r = add('div'); for (const [e, n] of m.reactions) { const s = document.createElement('span'); s.className = 'rx'; s.textContent = e + ' ' + n; r.append(s); } }
+  if (m.link && m.link.url) {
+    const lp = add('div', 'lp'), a = document.createElement('a');
+    a.textContent = m.link.title || m.link.site || m.link.url;
+    if (/^https?:/i.test(m.link.url)) { a.href = m.link.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+    lp.append(a);
+    if (m.link.description) { const ds = document.createElement('div'); ds.textContent = m.link.description.slice(0, 200); lp.append(ds); }
+  }
+  const rxm = grp.find(x => x.reactions && x.reactions.length) || m;
+  if (rxm.reactions && rxm.reactions.length) { const r = add('div'); for (const [e, n] of rxm.reactions) { const s = document.createElement('span'); s.className = 'rx'; s.textContent = e + ' ' + n; r.append(s); } }
   add('div', 'tm', (cur.pins && cur.pins.has(m.id) ? 'Pinned · ' : '') + fmtT(m.date) + (m.edited ? ' · edited' : ''));
   return d;
 }
@@ -283,10 +309,12 @@ function msgEl(m, prev) {
 function build(from, to) {
   const ms = cur.msgs, frag = document.createDocumentFragment();
   let prev = from > 0 ? ms[from - 1] : null;
-  for (let i = from; i < to; i++) {
-    const m = ms[i], day = fmtD(m.date);
+  for (let i = from; i < to;) {
+    const m = ms[i], day = fmtD(m.date), album = [m];
+    let j = i + 1;
+    if (m.group && !m.service) while (j < ms.length && ms[j].group === m.group) { album.push(ms[j]); j++; }
     if (!prev || fmtD(prev.date) !== day) { const e = document.createElement('div'); e.className = 'day'; e.textContent = day; frag.append(e); prev = null; }
-    frag.append(msgEl(m, prev)); prev = m;
+    frag.append(msgEl(m, prev, album)); prev = ms[j - 1]; i = j;
   }
   return frag;
 }
@@ -296,13 +324,13 @@ $('#msgs').onscroll = e => {
   if (!cur || busy) return;
   const b = e.target;
   if (b.scrollTop < 200 && lo > 0) {
-    busy = true; const first = b.firstChild, h = b.scrollHeight, nl = Math.max(0, lo - STEP), frag = build(nl, lo);
+    busy = true; const first = b.firstChild, h = b.scrollHeight, nl = alignLo(Math.max(0, lo - STEP)), frag = build(nl, lo);
     const lastDay = [...frag.querySelectorAll('.day')].pop();
     if (first && first.classList.contains('day') && lastDay && lastDay.textContent === first.textContent) first.remove();
     b.prepend(frag); lo = nl; b.scrollTop += b.scrollHeight - h;
     requestAnimationFrame(() => { busy = false; });
   } else if (b.scrollHeight - b.scrollTop - b.clientHeight < 200 && hi < cur.msgs.length) {
-    busy = true; const nh = Math.min(cur.msgs.length, hi + STEP); b.append(build(hi, nh)); hi = nh;
+    busy = true; const nh = alignHi(Math.min(cur.msgs.length, hi + STEP)); b.append(build(hi, nh)); hi = nh;
     requestAnimationFrame(() => { busy = false; });
   }
 };
@@ -310,7 +338,7 @@ $('#msgs').onscroll = e => {
 function jump(id) {
   if (!cur) return;
   const i = cur.idx.get(id); if (i == null) return;
-  if (i < lo || i >= hi) { lo = Math.max(0, i - 60); hi = Math.min(cur.msgs.length, i + 60); show(); }
+  if (i < lo || i >= hi) { lo = alignLo(Math.max(0, i - 60)); hi = alignHi(Math.min(cur.msgs.length, i + 60)); show(); }
   const el = document.getElementById('m' + id); if (!el) return;
   el.scrollIntoView({ block: 'center' }); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
 }
