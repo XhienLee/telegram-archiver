@@ -32,6 +32,8 @@ async def main():
     ap.add_argument("--refresh", type=int, default=0, metavar="DAYS",
                     help="re-check messages from the last DAYS days for edits, reactions and views "
                          "(a large number such as 36500 re-checks everything)")
+    ap.add_argument("--watch", type=int, nargs="?", const=300, default=0, metavar="SECONDS",
+                    help="keep running and check for new messages every SECONDS (default 300, minimum 30)")
     ap.add_argument("--session", default=core.SESSION_NAME,
                     help="session file name (use a different one only if you log in separately)")
     ap.add_argument("--workers", type=int, default=4,
@@ -39,6 +41,7 @@ async def main():
     args = ap.parse_args()
     args.workers = max(1, min(args.workers, 8))
     args.refresh = max(0, args.refresh)
+    args.watch = max(30, args.watch) if args.watch else 0
 
     if os.name == "nt":
         os.system("")
@@ -74,19 +77,35 @@ async def main():
                 print(f"  {core.chat_type(d.entity, args.channels):<7} {d.id:>16}  {d.name}")
             return
 
-        targets = []
-        for d in chats:
-            t = core.chat_type(d.entity, args.channels)
-            if (args.all or (args.all_groups and t == "group") or (args.all_users and t == "user")
-                    or any(str(d.id) == q or q.lower() in d.name.lower() for q in queries)):
-                targets.append(d)
+        def pick(dialogs):
+            found = []
+            for d in dialogs:
+                t = core.chat_type(d.entity, args.channels)
+                if (args.all or (args.all_groups and t == "group") or (args.all_users and t == "user")
+                        or any(str(d.id) == q or q.lower() in d.name.lower() for q in queries)):
+                    found.append(d)
+            return found
+
+        targets = pick(chats)
         if not targets:
             raise SystemExit("No matching chats. Use --list to see names/IDs.")
 
-        for d in targets:
-            gdir = await core.archive_group(client, d, args.out, kinds, max_bytes, args.limit, args.workers)
-            await core.maintain(client, d, gdir, kinds, max_bytes, args.workers,
-                                args.retry_media, args.refresh, bool(args.refresh))
+        while True:
+            for d in targets:
+                try:
+                    gdir = await core.archive_group(client, d, args.out, kinds, max_bytes, args.limit, args.workers)
+                    await core.maintain(client, d, gdir, kinds, max_bytes, args.workers,
+                                        args.retry_media, args.refresh, bool(args.refresh))
+                except Exception as e:
+                    if not args.watch:
+                        raise
+                    print(f"  {d.name}: {e}; will try again next round")
+            if not args.watch:
+                break
+            print(f"\nWatching: next check in {args.watch}s. Ctrl+C to stop.")
+            await asyncio.sleep(args.watch)
+            chats = [d async for d in client.iter_dialogs() if core.chat_type(d.entity, args.channels)]
+            targets = pick(chats) or targets
     print("\nDone. Open index.html and select the '%s' folder." % args.out)
 
 
