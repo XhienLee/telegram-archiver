@@ -4,6 +4,7 @@ import html
 import json
 import os
 import re
+import shutil
 import sqlite3
 import threading
 from datetime import datetime, timedelta, timezone
@@ -94,6 +95,25 @@ class Archive:
             out.append(m)
         out.sort(key=lambda x: str(x["title"]).lower())
         return out
+
+    def delete_chat(self, d):
+        p = self.chat_path(d)
+        freed = 0
+        for root, _, names in os.walk(p):
+            for n in names:
+                try:
+                    freed += os.path.getsize(os.path.join(root, n))
+                except OSError:
+                    pass
+        with self.lock:
+            with self.connect() as con:
+                con.execute("DELETE FROM messages WHERE chat=?", (d,))
+                if self.fts:
+                    con.execute("DELETE FROM msgs_fts WHERE chat=?", (d,))
+                con.execute("DELETE FROM files WHERE chat=?", (d,))
+                con.commit()
+            shutil.rmtree(p)
+        return freed
 
     def ensure_index(self, d):
         p = os.path.join(self.chat_path(d), "messages.jsonl")

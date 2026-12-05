@@ -64,7 +64,8 @@ label.f{display:flex;flex-direction:column;gap:3px;font-size:.85rem;color:var(--
 #main{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0;position:relative}
 #top{display:flex;align-items:center;gap:8px;padding:10px 16px;background:var(--pane);border-bottom:1px solid var(--line)}
 .ttl{flex:1;min-width:0}.ttl b{display:block;font:600 1.1rem var(--serif);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#dt{width:auto;padding:5px 8px}#back{display:none}
+#dt{width:auto;padding:5px 8px}#back{display:none}#top[hidden]{display:none}
+.ib.danger:hover{border-color:var(--bad);color:var(--bad)}
 #mbody{flex:1;min-height:0;position:relative;display:flex;flex-direction:column}
 #msgs{flex:1;min-height:0;overflow:auto;padding:14px 18px;display:flex;flex-direction:column;gap:8px}
 #empty{margin:auto;max-width:400px;padding:20px}#empty h2{font:600 1.6rem var(--serif);margin:0 0 8px}
@@ -96,7 +97,7 @@ label.f{display:flex;flex-direction:column;gap:3px;font-size:.85rem;color:var(--
 #lb{position:fixed;inset:0;background:rgba(0,0,0,.88);display:grid;place-items:center;z-index:20;cursor:zoom-out}#lb[hidden]{display:none}#lb img{max-width:94vw;max-height:94vh}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
 .stat{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px}.stat b{display:block;font:600 1.4rem var(--serif)}
-.bars{display:flex;align-items:flex-end;gap:2px;height:120px;padding-top:6px}.bars div{flex:1;background:var(--accent);min-width:2px;border-radius:2px 2px 0 0;opacity:.85}.bars div:hover{opacity:1}
+.bars{display:flex;align-items:flex-end;gap:2px;height:120px;padding-top:6px}.bars div{flex:1;max-width:40px;background:var(--accent);min-width:2px;border-radius:2px 2px 0 0;opacity:.85}.bars div.z{background:var(--line);opacity:1}.bars div:hover{opacity:1}
 .axis{display:flex;justify-content:space-between;color:var(--muted);font-size:.72rem;margin-top:3px}
 .hb{display:flex;gap:8px;align-items:center;margin:3px 0;font-size:.85rem}.hb span:first-child{width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hb i{display:block;height:12px;background:var(--accent);border-radius:3px;min-width:2px}.hb span:last-child{color:var(--muted)}
 table.t{width:100%;border-collapse:collapse;font-size:.88rem}table.t td,table.t th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
@@ -129,6 +130,7 @@ table.t{width:100%;border-collapse:collapse;font-size:.88rem}table.t td,table.t 
       <button class="ib" id="pinsBtn">Pinned</button>
       <button class="ib" id="mediaBtn">Media</button>
       <button class="ib" id="searchBtn" title="Search (press /)">Search</button>
+      <button class="ib danger" id="delBtn" title="Delete this chat from the local archive">Delete</button>
     </div>
     <div id="mbody"><div id="msgs"><div id="empty"><h2>Your archive</h2><p>Choose a chat on the left. Nothing here has been downloaded yet? Open the Download tab.</p></div></div>
     <div id="panel" hidden>
@@ -203,6 +205,7 @@ let status = {}, archive = [], dialogs = [], jobs = [], paused = false, view = '
 const fmtT = d => new Date(d).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 const fmtD = d => new Date(d).toLocaleDateString(undefined, { dateStyle: 'medium' });
 const hue = s => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; };
+const eta = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? h + 'h ' + String(m).padStart(2, '0') + 'm' : m ? m + 'm ' + String(s % 60).padStart(2, '0') + 's' : s + 's'; };
 const size = n => { n = +n || 0; for (const u of ['B','KB','MB','GB','TB']) { if (n < 1024 || u === 'TB') return (u === 'B' ? n.toFixed(0) : n.toFixed(1)) + ' ' + u; n /= 1024; } };
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
 const nm = c => (String(c.title || '').replace(/[.\s]/g, '') ? c.title : 'Chat ' + (c.id ?? c.dir));
@@ -228,7 +231,6 @@ function go(v) {
   if (v === 'search') $('#sq').focus();
 }
 
-/* ---------- live events ---------- */
 function connect() {
   const es = new EventSource('/api/events');
   es.onmessage = e => {
@@ -246,7 +248,6 @@ function setStatus(s) {
   if (view === 'download') { drawLogin(); if (s.state === 'ready' && was !== 'ready') loadDialogs(); }
 }
 
-/* ---------- download: login ---------- */
 function drawLogin() {
   const c = $('#loginCard'), s = status; c.textContent = ''; $('#pickCard').hidden = s.state !== 'ready';
   const h = el('h2', '', 'Telegram account'); c.append(h);
@@ -274,10 +275,10 @@ function drawLogin() {
     const k = field('Two-step password', 'password', 'fpw');
     submit('Log in', () => api('/api/login/password', { password: k.value }));
   } else { c.append(el('p', s.state === 'error' ? 'err' : 'sub', s.error || 'Connecting to Telegram…')); if (s.state === 'error') { const b = el('button', 'btn sec', 'Change API ID and hash'); b.onclick = () => { status = { ...status, state: 'needs_credentials' }; drawLogin(); }; c.append(b); } return; }
+  if (s.state === 'needs_login' && s.login_step !== 'phone') { const r = el('button', 'btn sec', 'Start over'); r.onclick = () => api('/api/login/reset', {}).catch(e => { msg.textContent = e.message; msg.className = 'err'; }); form.append(r); }
   form.append(msg); c.append(form);
 }
 
-/* ---------- download: chat picker ---------- */
 let dtab = 'all'; const sel = new Set();
 async function loadDialogs(force) {
   if (status.state !== 'ready') return;
@@ -321,7 +322,6 @@ $('#pauseBtn').onclick = () => api(paused ? '/api/jobs/resume' : '/api/jobs/paus
 $('#cancelBtn').onclick = () => api('/api/jobs/cancel', {});
 $('#clearBtn').onclick = () => api('/api/jobs/clear', {});
 
-/* ---------- download: queue ---------- */
 const openLogs = new Set();
 function setJobs(d) { jobs = d.jobs; paused = d.paused; drawJobs(); }
 function drawJobs() {
@@ -337,7 +337,7 @@ function drawJobs() {
     d.append(h);
     if (j.status === 'running' || j.status === 'done') {
       const pr = el('div', 'prog'), i = el('i'); i.style.width = (j.total ? Math.min(100, j.n / j.total * 100) : (j.status === 'done' ? 100 : 0)) + '%'; pr.append(i); d.append(pr);
-      d.append(el('div', 'sub', j.n.toLocaleString() + ' / ' + j.total.toLocaleString() + ' messages · ' + j.files + ' files' + (j.status === 'running' ? ' · ' + size(j.speed) + '/s' : '') + (j.phase ? ' · ' + j.phase : '')));
+      d.append(el('div', 'sub', j.n.toLocaleString() + ' / ' + j.total.toLocaleString() + ' messages · ' + j.files + ' files' + (j.status === 'running' ? ' · ' + size(j.speed) + '/s' + (j.eta != null ? ' · ETA ' + eta(j.eta) : '') : '') + (j.phase ? ' · ' + j.phase : '')));
       for (const a of j.active) { const r = el('div', 'af'); r.append(el('span', '', a.name), el('span', '', a.tot ? Math.round(a.cur / a.tot * 100) + '% of ' + size(a.tot) : size(a.cur))); d.append(r); }
     }
     if (j.error) d.append(el('div', 'err', j.error));
@@ -350,7 +350,6 @@ function drawJobs() {
   }
 }
 
-/* ---------- archive: chat list ---------- */
 let ctab = 'all', cur = null, firstId = 0, lastId = 0, hasBefore = false, hasAfter = false, seen = new Set(), refs = {}, shownMsgs = [], busy = false, mode = '', mlimit = 0;
 const urlsAvatar = {};
 async function loadArchive(quiet) {
@@ -375,7 +374,6 @@ function drawList() {
   }
 }
 
-/* ---------- archive: messages ---------- */
 const OK = new Set(['B','STRONG','I','EM','U','S','DEL','CODE','PRE','A','BLOCKQUOTE','BR']);
 function clean(src, dst) {
   for (const n of src.childNodes) {
@@ -464,6 +462,21 @@ async function openChat(c) {
   const b = $('#msgs'); b.scrollTop = b.scrollHeight;
 }
 $('#back').onclick = () => $('#v-archive').classList.remove('open');
+async function deleteChat(c) {
+  const name = nm(c);
+  const typed = prompt('This permanently deletes the local archive of "' + name + '": ' + c.count.toLocaleString() + ' messages and all downloaded media. Telegram itself is not touched.\n\nType the chat name to confirm:');
+  if (typed === null) return;
+  if (typed.trim() !== name) { alert('The name did not match. Nothing was deleted.'); return; }
+  try {
+    await api('/api/archive/' + encodeURIComponent(c.dir) + '/delete', { dir: c.dir });
+    if (cur && cur.dir === c.dir) {
+      cur = null; closePanel(); $('#top').hidden = true; $('#v-archive').classList.remove('open');
+      $('#msgs').innerHTML = '<div id="empty"><h2>Deleted</h2><p>The local archive of that chat was removed.</p></div>';
+    }
+    await loadArchive(true);
+  } catch (e) { alert(e.message); }
+}
+$('#delBtn').onclick = () => { if (cur) deleteChat(cur); };
 $('#msgs').onscroll = async e => {
   if (!cur || busy) return; const b = e.target, c = cur;
   if (b.scrollTop < 200 && hasBefore) {
@@ -501,7 +514,6 @@ $('#dt').onchange = async e => {
   await loadWindow('date=' + e.target.value); const first = $('#msgs .msg, #msgs .svc'); if (first) first.scrollIntoView({ block: 'start' });
 };
 
-/* ---------- archive: side panel ---------- */
 function closePanel() { $('#panel').hidden = true; mode = ''; }
 $('#px').onclick = closePanel;
 function openPanel(m) {
@@ -549,7 +561,6 @@ document.addEventListener('keydown', e => {
   else if (e.key === '/' && !typing && view === 'archive' && cur) { e.preventDefault(); if (mode !== 'search') openPanel('search'); else $('#gq').focus(); }
 });
 
-/* ---------- search ---------- */
 let sst = 0;
 $('#sq').oninput = (() => { let t; return () => { clearTimeout(t); t = setTimeout(globalSearch, 300); }; })();
 async function globalSearch() {
@@ -561,18 +572,32 @@ async function globalSearch() {
   for (const m of r.results) out.append(hit(m, { dir: m.dir, title: m.title }, true));
 }
 
-/* ---------- stats ---------- */
 function drawStatSel() {
   const s = $('#statSel'), keep = s.value; s.textContent = ''; s.append(new Option('All chats', ''));
   for (const c of archive) s.append(new Option(nm(c), c.dir)); s.value = keep; loadStats();
 }
 $('#statSel').onchange = loadStats;
-function bars(items, labelFn) {
-  const box = el('div'), row = el('div', 'bars'), mx = Math.max(1, ...items.map(i => i.c));
-  for (const i of items) { const b = el('div'); b.style.height = Math.max(2, i.c / mx * 100) + '%'; b.title = labelFn(i) + ': ' + i.c.toLocaleString(); row.append(b); }
-  const ax = el('div', 'axis'); if (items.length) { ax.append(el('span', '', labelFn(items[0])), el('span', '', labelFn(items[items.length - 1]))); }
+function bars(items, labelFn, empty) {
+  const mx = Math.max(0, ...items.map(i => i.c));
+  if (!mx) return el('p', 'sub', empty || 'No data.');
+  const box = el('div'), row = el('div', 'bars');
+  for (const i of items) { const b = el('div', i.c ? '' : 'z'); b.style.height = i.c ? Math.max(3, i.c / mx * 100) + '%' : '2px'; b.title = labelFn(i) + ': ' + i.c.toLocaleString(); row.append(b); }
+  const ax = el('div', 'axis'); ax.append(el('span', '', labelFn(items[0])), el('span', '', 'peak ' + mx.toLocaleString()), el('span', '', labelFn(items[items.length - 1])));
   box.append(row, ax); return box;
 }
+function fillMonths(items) {
+  if (!items.length) return items;
+  const m = new Map(items.map(i => [i.k, i.c])), out = [];
+  let [y, mo] = items[0].k.split('-').map(Number); const [ey, em] = items[items.length - 1].k.split('-').map(Number);
+  while (y < ey || (y === ey && mo <= em)) { const k = y + '-' + String(mo).padStart(2, '0'); out.push({ k, c: m.get(k) || 0 }); if (++mo > 12) { mo = 1; y++; } }
+  return out;
+}
+function fillDays(items) {
+  const m = new Map(items.map(i => [i.k, i.c])), out = [], now = new Date();
+  for (let d = 59; d >= 0; d--) { const k = new Date(now.getTime() - d * 86400000).toISOString().slice(0, 10); out.push({ k, c: m.get(k) || 0 }); }
+  return out;
+}
+const fillRange = (items, n, pad) => { const m = new Map(items.map(i => [+i.k, i.c])); return Array.from({ length: n }, (_, k) => ({ k: pad ? String(k).padStart(2, '0') : String(k), c: m.get(k) || 0 })); };
 function hbars(items, lab, val) {
   const box = el('div'), mx = Math.max(1, ...items.map(val));
   for (const i of items) { const r = el('div', 'hb'), b = el('i'); b.style.width = Math.max(2, val(i) / mx * 100) + '%'; const w = el('span'); w.style.flex = '1'; w.append(b); r.append(el('span', '', lab(i)), w, el('span', '', val(i).toLocaleString())); box.append(r); }
@@ -585,17 +610,16 @@ async function loadStats() {
   const g = el('div', 'stats'); for (const [k, v] of [['Messages', s.total.toLocaleString()], ['People', s.senders.toLocaleString()], ['First', fmtD(s.first)], ['Latest', fmtD(s.last)], ['Media on disk', size(s.disk)]]) { const c = el('div', 'stat'); c.append(el('b', '', v), el('span', 'sub', k)); g.append(c); }
   box.append(g);
   const H = 'font:600 1rem var(--serif);margin:18px 0 4px'; const add = (t, n) => { const h = el('div', '', t); h.style.cssText = H; box.append(h, n); };
-  add('Messages per month', bars(s.months, i => i.k)); add('Last 60 days', bars(s.days, i => i.k.slice(5)));
-  add('Busiest hours (UTC)', bars(s.hours, i => i.k + ':00')); add('Busiest weekdays', bars(s.weekdays, i => ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][+i.k]));
+  add('Messages per month', bars(fillMonths(s.months), i => i.k)); add('Last 60 days', bars(fillDays(s.days), i => i.k.slice(5), 'No messages in the last 60 days.'));
+  add('Busiest hours (UTC)', bars(fillRange(s.hours, 24, true), i => i.k + ':00')); add('Busiest weekdays', bars(fillRange(s.weekdays, 7, false), i => ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][+i.k]));
   add('Top senders', hbars(s.top_senders, i => i.k, i => i.c)); if (s.kinds.length) add('Media by type', hbars(s.kinds, i => i.k.replace('_', ' ') + (i.size ? ' · ' + size(i.size) : ''), i => i.c));
 }
 
-/* ---------- tools ---------- */
 function drawTools() {
   const ex = $('#exSel'), k = ex.value; ex.textContent = ''; for (const c of archive) ex.append(new Option(nm(c), c.dir)); if (k && archive.some(c => c.dir === k)) ex.value = k;
   const h = $('#health'); h.textContent = ''; if (!archive.length) { h.append(el('p', 'sub', 'No archived chats yet.')); } else {
     const t = el('table', 't'); for (const c of archive) {
-      const tr = el('tr'), td = el('td', '', nm(c)), res = el('td', 'sub'), act = el('td'); const b = el('button', 'ib', 'Check'), d = el('button', 'ib', 'Find duplicates'); act.append(b, ' ', d);
+      const tr = el('tr'), td = el('td', '', nm(c)), res = el('td', 'sub'), act = el('td'); const b = el('button', 'ib', 'Check'), d = el('button', 'ib', 'Find duplicates'), x = el('button', 'ib danger', 'Delete'); x.onclick = () => deleteChat(c); act.append(b, ' ', d, ' ', x);
       b.onclick = async () => {
         res.textContent = 'Checking…'; res.className = 'sub';
         try {

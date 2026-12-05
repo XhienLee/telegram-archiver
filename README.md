@@ -42,6 +42,7 @@ This starts a small server that only your own computer can reach, prints a link,
 - **Search:** fast full-text search over every archived chat, from a SQLite index that is built and updated automatically.
 - **Stats:** messages per month and day, busiest hours and weekdays, top senders, media by type, and disk use.
 - **Tools:** check that every file is present and download the missing ones, find duplicate files, export a chat to HTML or CSV, and turn on automatic sync on a schedule.
+- **Delete:** the Delete button in the chat header (and in Tools) removes one chat's local archive, after you type the chat's name. Your Telegram chat is not touched. A chat that is being downloaded cannot be deleted until you cancel it.
 
 Options: `--port 9000` to change the port (default 8765), `--no-browser` to not open the browser, `--out folder` to choose the archive folder.
 
