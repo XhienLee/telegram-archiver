@@ -5,6 +5,8 @@ import os
 import queue
 import re
 import secrets
+import shutil
+import sys
 import threading
 import time
 import webbrowser
@@ -25,6 +27,65 @@ FRIENDLY = {
     "ApiIdInvalidError": "The API ID and hash are not valid.",
     "PhoneNumberBannedError": "Telegram says this phone number is banned.",
 }
+
+
+def fmt_eta(sec):
+    sec = int(max(sec, 0))
+    h, rest = divmod(sec, 3600)
+    m, s = divmod(rest, 60)
+    if h:
+        return f"{h}h {m:02d}m"
+    if m:
+        return f"{m}m {s:02d}s"
+    return f"{s}s"
+
+
+class Console:
+
+    CODES = {"ok": "32", "err": "31;1", "warn": "33", "info": "36", "dim": "2"}
+
+    def __init__(self):
+        self.tty = sys.stdout.isatty()
+        self.color = self.tty and not os.environ.get("NO_COLOR")
+        self.live = False
+        self.last = 0.0
+
+    def paint(self, kind, text):
+        return f"\x1b[{self.CODES[kind]}m{text}\x1b[0m" if self.color else text
+
+    def clear(self):
+        if self.live:
+            sys.stdout.write("\r\x1b[2K")
+            self.live = False
+
+    def line(self, kind, text, stamp=True):
+        self.clear()
+        head = self.paint("dim", time.strftime("%H:%M:%S")) + " " if stamp else ""
+        print(head + self.paint(kind, text), flush=True)
+
+    def log(self, text):
+        low = text.lower()
+        kind = "err" if ("fail" in low or "could not" in low) else "dim"
+        self.line(kind, text.rstrip(), stamp=False)
+
+    def render(self, job, paused):
+        if not (self.tty and job and job.status == "running"):
+            return
+        now = time.monotonic()
+        if now - self.last < 0.5:
+            return
+        self.last = now
+        pct = job.n / job.total if job.total else 0.0
+        bar = "#" * int(pct * 24) + "-" * (24 - int(pct * 24))
+        eta = fmt_eta(job.eta) if job.eta is not None else "..."
+        text = (f"[{bar}] {pct * 100:5.1f}%  {job.n:,}/{job.total:,} msgs  {job.files} files  "
+                f"{core.fmt_size(job.speed)}/s  ETA {eta}  {job.title}")
+        if paused:
+            text = "PAUSED  " + text
+        width = max(40, shutil.get_terminal_size((100, 20)).columns - 1)
+        sys.stdout.write("\r\x1b[2K" + self.paint("warn" if paused else "info", text[:width]))
+        sys.stdout.flush()
+        self.live = True
 
 
 class ApiError(Exception):
@@ -73,6 +134,7 @@ class Job:
         self.phase = ""
         self.n = self.total = self.files = 0
         self.speed = 0.0
+        self.eta = None
         self.active = []
         self.waiting = 0
         self.logs = deque(maxlen=200)
@@ -84,12 +146,13 @@ class Job:
         for line in str(text).splitlines():
             if line.strip():
                 self.logs.append(line.rstrip())
+                self.manager.console.log(line)
         self.manager.changed()
 
     def view(self):
         return {"id": self.id, "chat_id": self.chat_id, "title": self.title, "status": self.status,
                 "phase": self.phase, "n": self.n, "total": self.total, "files": self.files,
-                "speed": self.speed, "active": self.active, "waiting": self.waiting, "error": self.error,
+                "speed": self.speed, "eta": self.eta, "active": self.active, "waiting": self.waiting, "error": self.error,
                 "started": self.started, "finished": self.finished, "settings": self.settings,
                 "log": list(self.logs)[-40:]}
 
@@ -99,6 +162,7 @@ class WebProgress(core.Progress):
     def __init__(self, job, total, slots):
         super().__init__(total, slots)
         self.job = job
+        self.hist = deque(maxlen=40)
 
     def render(self, force=False):
         now = time.time()
@@ -110,6 +174,10 @@ class WebProgress(core.Progress):
         j.total = self.total
         j.files = self.files
         j.speed = self._speed(now)
+        self.hist.append((now, self.n))
+        t0, n0 = self.hist[0]
+        rate = (self.n - n0) / (now - t0) if now - t0 >= 2 else 0
+        j.eta = (self.total - self.n) / rate if rate > 0 and self.total > self.n else None
         j.active = [{"name": k, "cur": v[0], "tot": v[1]} for k, v in list(self.active.items())[:self.slots]]
         j.waiting = max(self.live_count() - len(self.active), 0)
         j.manager.changed(force)
@@ -120,6 +188,7 @@ class WebProgress(core.Progress):
     def finish(self):
         self.n = self.total
         self.active.clear()
+        self.job.eta = None
         self.render(force=True)
 
 
@@ -167,6 +236,7 @@ class Manager:
         self.dirty = False
         self.wake = asyncio.Event()
         self.tasks = []
+        self.console = Console()
 
     def run(self, coro, timeout=300):
         return asyncio.run_coroutine_threadsafe(coro, self.loop).result(timeout)
@@ -180,6 +250,7 @@ class Manager:
                 pass
 
     def changed(self, force=False):
+        self.console.render(self.current, self.ctl.paused)
         now = time.monotonic()
         if not force and now - self.last_pub < 0.25:
             self.dirty = True
@@ -230,6 +301,7 @@ class Manager:
                 self.state, self.login_step = "needs_login", "phone"
         except Exception as e:
             self.state, self.error = "error", friendly(e)
+            self.console.line("err", f"Telegram connection failed: {self.error}")
         self.publish({"type": "status", **self.status_view()})
 
     async def finish_login(self):
@@ -239,6 +311,7 @@ class Manager:
                      "username": getattr(me, "username", None), "id": getattr(me, "id", None)}
         self.state, self.error = "ready", None
         self.dialogs, self.dialogs_at = {}, 0
+        self.console.line("ok", f"Logged in to Telegram as {self.user['name']}")
 
     async def set_credentials(self, api_id, api_hash):
         api_id, api_hash = str(api_id).strip(), str(api_hash).strip()
@@ -287,6 +360,11 @@ class Manager:
             raise ApiError(friendly(e))
         await self.finish_login()
         self.publish({"type": "status", **self.status_view()})
+
+    async def reset_login(self):
+        if self.state == "needs_login":
+            self.login_step, self.phone, self.phone_hash = "phone", None, None
+            self.publish({"type": "status", **self.status_view()})
 
     async def logout(self):
         if self.client:
@@ -348,6 +426,7 @@ class Manager:
                 await self.wake.wait()
                 continue
             job.status, job.started, self.current = "running", time.time(), job
+            self.console.line("info", f"Started {job.title}")
             self.changed(True)
             job.task = asyncio.ensure_future(self.work(job))
             await asyncio.wait({job.task})
@@ -360,6 +439,13 @@ class Manager:
             else:
                 job.status = "done"
             job.finished, self.current = time.time(), None
+            took = fmt_eta(job.finished - job.started)
+            if job.status == "done":
+                self.console.line("ok", f"Finished {job.title}: {job.total:,} messages, {job.files} files in {took}")
+            elif job.status == "cancelled":
+                self.console.line("warn", f"Cancelled {job.title} after {took}. Progress is saved.")
+            else:
+                self.console.line("err", f"Failed {job.title}: {job.error}")
             self.changed(True)
             self.publish({"type": "archive"})
 
@@ -380,10 +466,12 @@ class Manager:
 
     def pause(self):
         self.ctl.pause()
+        self.console.line("warn", "Paused. Files already in progress will finish first.")
         self.changed(True)
 
     def resume(self):
         self.ctl.resume()
+        self.console.line("info", "Resumed.")
         self.changed(True)
 
     def cancel(self, jid=None):
@@ -435,11 +523,20 @@ class Manager:
                 s["last_run"], s["next_run"] = time.time(), time.time() + iv * 60
                 self.save_settings()
                 if ids:
+                    self.console.line("info", f"Automatic sync: queueing {len(ids)} chats")
                     try:
                         await self.enqueue(ids, {"kinds": s.get("sync_kinds", "all"), "max_mb": s.get("sync_max_mb", 0),
                                                  "refresh_days": s.get("sync_refresh_days", 3), "retry": True})
                     except Exception:
                         pass
+
+
+class Server(ThreadingHTTPServer):
+
+    def handle_error(self, request, client_address):
+        if isinstance(sys.exc_info()[1], (ConnectionError, TimeoutError)):
+            return
+        super().handle_error(request, client_address)
 
 
 def int_arg(q, name):
@@ -688,6 +785,9 @@ def make_handler(mgr, token):
                 if p == ["login", "code"]:
                     mgr.run(mgr.login_code(body.get("code")))
                     return mgr.status_view()
+                if p == ["login", "reset"]:
+                    mgr.run(mgr.reset_login())
+                    return mgr.status_view()
                 if p == ["login", "password"]:
                     mgr.run(mgr.login_password(body.get("password")))
                     return mgr.status_view()
@@ -705,6 +805,16 @@ def make_handler(mgr, token):
                 if n == 3 and p[0] == "jobs" and p[2] == "cancel" and p[1].isdigit():
                     mgr.loop.call_soon_threadsafe(mgr.cancel, int(p[1]))
                     return {"ok": True}
+                if n == 3 and p[0] == "archive" and p[2] == "delete":
+                    if body.get("dir") != p[1]:
+                        raise ApiError("Confirmation does not match this chat.")
+                    meta = a.meta(p[1])
+                    if any(j.chat_id == meta.get("id") and j.status in ("queued", "running") for j in mgr.jobs):
+                        raise ApiError("This chat is being downloaded. Cancel its download first.", 409)
+                    freed = a.delete_chat(p[1])
+                    mgr.console.line("warn", f"Deleted local archive of {meta['title']} ({freed / 1048576:.1f} MB)")
+                    mgr.publish({"type": "archive"})
+                    return {"deleted": p[1], "bytes": freed}
                 if p == ["export"]:
                     fmt = body.get("format")
                     if fmt not in ("html", "csv"):
@@ -725,7 +835,7 @@ async def serve(out, session, port=8765, open_browser=True):
     server = None
     for p in range(port, port + 20):
         try:
-            server = ThreadingHTTPServer(("127.0.0.1", p), make_handler(mgr, token))
+            server = Server(("127.0.0.1", p), make_handler(mgr, token))
             break
         except OSError:
             continue
@@ -737,8 +847,12 @@ async def serve(out, session, port=8765, open_browser=True):
     threading.Thread(target=server.serve_forever, daemon=True).start()
     await mgr.start()
     url = f"http://127.0.0.1:{port}/?t={token}"
-    print(f"\nTelegram Archive is running. Open this link (it only works on this computer):\n\n  {url}\n")
-    print("Press Ctrl+C to stop. Downloads in progress keep their progress.\n")
+    c = mgr.console
+    print()
+    c.line("ok", "Telegram Archive is running. Open this link (it only works on this computer):", stamp=False)
+    print("\n  " + c.paint("info", url) + "\n")
+    c.line("dim", "Press Ctrl+C to stop. Downloads in progress keep their progress.", stamp=False)
+    print()
     if open_browser:
         try:
             webbrowser.open(url)
