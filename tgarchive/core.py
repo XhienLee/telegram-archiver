@@ -676,10 +676,9 @@ async def refresh_records(client, dialog, gdir, records, days, ctl=None, ui=None
 
 
 async def fetch_sender_avatars(client, dialog, gdir, ctl):
-    if dialog.is_user:
-        return
     records = read_records(os.path.join(gdir, "messages.jsonl"))
-    ids = {r.get("sender_id") for r in records.values() if r.get("sender_id") and not r.get("out")}
+    ids = {r.get("sender_id") for r in records.values() if r.get("sender_id")}
+    me = (await client.get_me()).id
     os.makedirs(os.path.join(gdir, "avatars"), exist_ok=True)
     for sid in ids:
         base = os.path.join(gdir, "avatars", str(sid))
@@ -687,7 +686,7 @@ async def fetch_sender_avatars(client, dialog, gdir, ctl):
             continue
         await ctl.gate()
         try:
-            ent = await client.get_input_entity(sid)
+            ent = await client.get_input_entity("me" if sid == me else sid)
             ok = await client.download_profile_photo(ent, file=base + ".jpg", download_big=False)
         except Exception:
             continue
