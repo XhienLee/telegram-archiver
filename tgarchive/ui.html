@@ -51,7 +51,7 @@ label.f{display:flex;flex-direction:column;gap:3px;font-size:.85rem;color:var(--
 .prog{height:8px;border-radius:99px;background:var(--bg);border:1px solid var(--line);overflow:hidden;margin:6px 0}
 .prog i{display:block;height:100%;background:var(--accent);width:0;transition:width .2s}
 .prog.live i{background-image:linear-gradient(45deg,rgba(255,255,255,.22) 25%,transparent 25% 50%,rgba(255,255,255,.22) 50% 75%,transparent 75%);background-size:16px 16px;animation:mv 1s linear infinite}@keyframes mv{to{background-position:16px 0}}
-.sav{width:22px;height:22px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:6px}
+.msg{position:relative}.sav{position:absolute;top:0;width:30px;height:30px;border-radius:50%;color:#fff;display:grid;place-items:center;font:600 .8rem var(--serif);overflow:hidden}.sav.l{left:-38px}.sav.r{right:-38px}.sav img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;margin:0;max-height:none;border-radius:0;cursor:default}
 .job{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-top:8px;background:var(--bg)}
 .job pre{max-height:160px;overflow:auto;margin:6px 0 0;font:12px/1.4 ui-monospace,Consolas,monospace;white-space:pre-wrap;color:var(--muted)}
 .af{font-size:.8rem;color:var(--muted);display:flex;gap:8px}.af span:first-child{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -69,7 +69,7 @@ label.f{display:flex;flex-direction:column;gap:3px;font-size:.85rem;color:var(--
 #dt{width:auto;padding:5px 8px}#back{display:none}#top[hidden]{display:none}
 .ib.danger:hover{border-color:var(--bad);color:var(--bad)}
 #mbody{flex:1;min-height:0;position:relative;display:flex;flex-direction:column}
-#msgs{flex:1;min-height:0;overflow:auto;padding:14px 18px;display:flex;flex-direction:column;gap:8px}
+#msgs{flex:1;min-height:0;overflow:auto;padding:14px 56px;display:flex;flex-direction:column;gap:8px}
 #empty{margin:auto;max-width:400px;padding:20px}#empty h2{font:600 1.6rem var(--serif);margin:0 0 8px}
 .day{align-self:center;background:var(--pane);border:1px solid var(--line);color:var(--muted);font-size:.78rem;padding:1px 12px;border-radius:99px;margin:12px 0 2px;position:sticky;top:0;z-index:2}
 .svc{align-self:center;color:var(--muted);font-size:.8rem}
@@ -103,7 +103,7 @@ label.f{display:flex;flex-direction:column;gap:3px;font-size:.85rem;color:var(--
 .axis{display:flex;justify-content:space-between;color:var(--muted);font-size:.72rem;margin-top:3px}
 .hb{display:flex;gap:8px;align-items:center;margin:3px 0;font-size:.85rem}.hb span:first-child{width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hb i{display:block;height:12px;background:var(--accent);border-radius:3px;min-width:2px}.hb span:last-child{color:var(--muted)}
 table.t{width:100%;border-collapse:collapse;font-size:.88rem}table.t td,table.t th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
-@media(max-width:700px){#side{width:100%}#main{display:none}#v-archive.open #side{display:none}#v-archive.open #main{display:flex}#back{display:inline-block}#msgs{padding:10px}.msg{max-width:88%}}
+@media(max-width:700px){#side{width:100%}#main{display:none}#v-archive.open #side{display:none}#v-archive.open #main{display:flex}#back{display:inline-block}#msgs{padding:10px 44px}.msg{max-width:88%}}
 </style>
 </head>
 <body>
@@ -410,7 +410,11 @@ function msgEl(m, prev, album) {
   const cont = prev && !prev.service && prev.sender === m.sender && !!prev.out === !!m.out && !m.fwd && !m.reply_to && (new Date(m.date) - new Date(prev.date)) < 300000;
   const d = el('div', 'msg' + (m.out ? ' out' : '') + (cont ? ' cont' : '')); d.id = 'm' + m.id;
   const add = (t, c, x) => { const e = el(t, c, x); d.append(e); return e; };
-  if (cur.type !== 'user' && !m.out && !cont) { const w = add('div', 'who'); if (m.sender_id != null) { const im = el('img', 'sav'); im.src = fileUrl(cur.dir, 'avatars/' + m.sender_id + '.jpg'); im.onerror = () => im.remove(); w.append(im); } w.append(m.sender || 'Unknown'); }
+  if (!cont && m.sender_id != null) {
+    const n = m.out ? 'Me' : (m.sender || cur.title || '?'), av = el('span', 'sav ' + (m.out ? 'r' : 'l'), [...n][0] || '?'); av.style.background = 'hsl(' + hue(n) + ' 42% 36%)';
+    const im = el('img'); im.alt = ''; im.src = fileUrl(cur.dir, 'avatars/' + m.sender_id + '.jpg'); im.onerror = () => im.remove(); av.append(im); d.append(av);
+  }
+  if (cur.type !== 'user' && !m.out && !cont) add('div', 'who', m.sender || 'Unknown');
   if (m.fwd) add('div', 'fwd', 'Forwarded from ' + m.fwd);
   if (m.reply_to) {
     const r = shownMsgs.find(x => x.id === m.reply_to) || refs[m.reply_to];
