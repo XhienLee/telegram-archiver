@@ -1,0 +1,631 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Telegram Archive</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--bg:#e8ecef;--pane:#f6f8f9;--fg:#15202b;--muted:#5f6f7c;--accent:#0b6f7a;--accent-fg:#fff;--in:#fff;--out:#cde9e5;--line:#d3dadf;--hi:#ffe9a8;--bad:#b3261e;--good:#1b7a3d;
+--serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10161b;--pane:#161e25;--fg:#e3e9ee;--muted:#8d9ba7;--accent:#4fc1cc;--accent-fg:#06262a;--in:#1d2730;--out:#17434a;--line:#26323c;--hi:#5a4a12;--bad:#ff8a80;--good:#6fcf97}}
+:root[data-theme="dark"]{--bg:#10161b;--pane:#161e25;--fg:#e3e9ee;--muted:#8d9ba7;--accent:#4fc1cc;--accent-fg:#06262a;--in:#1d2730;--out:#17434a;--line:#26323c;--hi:#5a4a12;--bad:#ff8a80;--good:#6fcf97}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn{background:var(--accent);color:var(--accent-fg);border:0;border-radius:6px;padding:8px 14px;cursor:pointer;font-weight:600}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.sec{background:none;color:var(--fg);border:1px solid var(--line)}
+.btn.bad{background:var(--bad);color:#fff}
+.ib{background:none;border:1px solid var(--line);border-radius:6px;padding:5px 10px;cursor:pointer;color:var(--fg)}
+.ib:hover{border-color:var(--accent)}
+input[type=search],input[type=text],input[type=number],input[type=password],input[type=date],select{width:100%;padding:8px 10px;border-radius:6px;border:1px solid var(--line);background:var(--bg)}
+.sub{color:var(--muted);font-size:.84rem}
+.ok{color:var(--good)}.err{color:var(--bad)}
+#bar{display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--pane);border-bottom:1px solid var(--line);flex:none}
+#bar h1{font:600 1.25rem var(--serif);margin:0}
+#nav{display:flex;gap:2px;flex:1;overflow:auto}
+#nav button{background:none;border:0;border-bottom:2px solid transparent;padding:6px 12px;cursor:pointer;color:var(--muted);white-space:nowrap}
+#nav button.on{color:var(--fg);border-color:var(--accent);font-weight:600}
+#pill{font-size:.8rem;padding:2px 10px;border:1px solid var(--line);border-radius:99px;white-space:nowrap}
+.view{flex:1;min-height:0;display:none}.view.on{display:flex}
+.page{flex:1;overflow:auto;padding:18px;display:block}
+.wrap{max-width:980px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.card{background:var(--pane);border:1px solid var(--line);border-radius:10px;padding:16px}
+.card h2{font:600 1.15rem var(--serif);margin:0 0 10px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.row>.grow{flex:1;min-width:140px}
+.form{display:flex;flex-direction:column;gap:10px;max-width:420px}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:.85rem;color:var(--muted)}
+.chk{display:inline-flex;gap:5px;align-items:center;font-size:.9rem}
+.tabs{display:flex;gap:4px}
+.tabs button{background:none;border:0;border-bottom:2px solid transparent;padding:4px 10px;cursor:pointer;color:var(--muted)}
+.tabs button.on{color:var(--fg);border-color:var(--accent);font-weight:600}
+.dl{max-height:360px;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-top:8px}
+.dr{display:flex;gap:10px;align-items:center;padding:7px 12px;border-bottom:1px solid var(--line)}
+.dr:last-child{border:0}.dr .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.badge{font-size:.72rem;padding:1px 8px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
+.badge.running{color:var(--accent);border-color:var(--accent)}.badge.done{color:var(--good);border-color:var(--good)}.badge.error{color:var(--bad);border-color:var(--bad)}
+.prog{height:8px;border-radius:99px;background:var(--bg);border:1px solid var(--line);overflow:hidden;margin:6px 0}
+.prog i{display:block;height:100%;background:var(--accent);width:0;transition:width .2s}
+.job{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-top:8px;background:var(--bg)}
+.job pre{max-height:160px;overflow:auto;margin:6px 0 0;font:12px/1.4 ui-monospace,Consolas,monospace;white-space:pre-wrap;color:var(--muted)}
+.af{font-size:.8rem;color:var(--muted);display:flex;gap:8px}.af span:first-child{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#side{width:310px;flex:none;min-height:0;background:var(--pane);border-right:1px solid var(--line);display:flex;flex-direction:column;min-width:0}
+#side header{padding:12px 14px;display:flex;flex-direction:column;gap:8px;border-bottom:1px solid var(--line)}
+#list{overflow:auto;flex:1;min-height:0}
+.chat{display:flex;gap:11px;padding:10px 14px;cursor:pointer;border-bottom:1px solid var(--line);align-items:center}
+.chat:hover,.chat.on{background:var(--bg)}.chat.on{box-shadow:inset 3px 0 var(--accent)}
+.av{flex:none;width:40px;height:40px;border-radius:50%;color:#fff;display:grid;place-items:center;font:600 1.05rem var(--serif);overflow:hidden}
+.av.g{border-radius:9px}.av img{width:100%;height:100%;object-fit:cover;display:block}
+.ci{min-width:0}.ci b,.ci span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#main{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0;position:relative}
+#top{display:flex;align-items:center;gap:8px;padding:10px 16px;background:var(--pane);border-bottom:1px solid var(--line)}
+.ttl{flex:1;min-width:0}.ttl b{display:block;font:600 1.1rem var(--serif);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#dt{width:auto;padding:5px 8px}#back{display:none}
+#mbody{flex:1;min-height:0;position:relative;display:flex;flex-direction:column}
+#msgs{flex:1;min-height:0;overflow:auto;padding:14px 18px;display:flex;flex-direction:column;gap:8px}
+#empty{margin:auto;max-width:400px;padding:20px}#empty h2{font:600 1.6rem var(--serif);margin:0 0 8px}
+.day{align-self:center;background:var(--pane);border:1px solid var(--line);color:var(--muted);font-size:.78rem;padding:1px 12px;border-radius:99px;margin:12px 0 2px;position:sticky;top:0;z-index:2}
+.svc{align-self:center;color:var(--muted);font-size:.8rem}
+.msg{max-width:min(76%,620px);align-self:flex-start;background:var(--in);border:1px solid var(--line);border-radius:4px 14px 14px 14px;padding:6px 11px;overflow-wrap:anywhere}
+.msg.out{align-self:flex-end;background:var(--out);border-radius:14px 4px 14px 14px}
+.msg.cont{margin-top:-5px;border-top-left-radius:14px}.msg.out.cont{border-top-right-radius:14px}
+.msg.flash{animation:fl 1.8s}@keyframes fl{0%,60%{background:var(--hi)}}
+@media(prefers-reduced-motion:reduce){.msg.flash{animation:none;outline:2px solid var(--accent)}}
+.who{font-weight:600;font-size:.84rem;color:var(--accent)}
+.rep,.fwd{border-left:3px solid var(--accent);padding-left:8px;margin:3px 0;font-size:.85rem;color:var(--muted)}.rep{cursor:pointer}
+.txt{white-space:pre-wrap}.txt pre,.txt code{background:var(--bg);border-radius:4px;padding:0 4px}.txt a{color:var(--accent)}
+.msg img,.msg video{max-width:100%;max-height:420px;border-radius:8px;display:block;margin:4px 0}.msg img{cursor:zoom-in}
+.msg .st{max-width:160px;cursor:default}.msg .vn{width:220px;height:220px;border-radius:50%;object-fit:cover}
+.msg audio{width:260px;max-width:100%}
+.album{display:grid;grid-template-columns:repeat(2,1fr);gap:3px;width:min(420px,70vw);margin:4px 0}.album.c3{grid-template-columns:repeat(3,1fr)}
+.album img,.album video{width:100%;aspect-ratio:1;object-fit:cover;max-height:none;margin:0}.album>:not(img):not(video){grid-column:1/-1}
+.lp{border-left:3px solid var(--accent);padding-left:8px;margin:4px 0;font-size:.85rem}.lp a{color:var(--accent);font-weight:600;overflow-wrap:anywhere}.lp div{color:var(--muted)}
+.tm{text-align:right;color:var(--muted);font-size:.72rem}
+.rx{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:0 7px;margin:2px 4px 0 0;font-size:.8rem}
+#panel{position:absolute;right:0;top:0;bottom:0;width:min(420px,100%);background:var(--pane);border-left:1px solid var(--line);display:flex;flex-direction:column;z-index:5}
+#panel[hidden]{display:none}
+.ph{display:flex;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}.ph b{font:600 1.05rem var(--serif);flex:1}
+#gq{margin:10px 14px 0;width:auto}#pb{overflow:auto;flex:1;min-height:0;padding:8px 0}#pb>p{padding:6px 14px;color:var(--muted);margin:0}
+.hit{padding:8px 14px;border-bottom:1px solid var(--line);cursor:pointer}.hit:hover{background:var(--bg)}.hit b{font-size:.85rem}.hit div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;padding:4px 14px}.grid img,.grid video{width:100%;aspect-ratio:1;object-fit:cover;cursor:pointer;background:var(--bg);display:block}
+#pb h3{font:600 .95rem var(--serif);margin:10px 14px 4px}#pb a.lk{display:block;padding:4px 14px;color:var(--accent);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#lb{position:fixed;inset:0;background:rgba(0,0,0,.88);display:grid;place-items:center;z-index:20;cursor:zoom-out}#lb[hidden]{display:none}#lb img{max-width:94vw;max-height:94vh}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.stat{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px}.stat b{display:block;font:600 1.4rem var(--serif)}
+.bars{display:flex;align-items:flex-end;gap:2px;height:120px;padding-top:6px}.bars div{flex:1;background:var(--accent);min-width:2px;border-radius:2px 2px 0 0;opacity:.85}.bars div:hover{opacity:1}
+.axis{display:flex;justify-content:space-between;color:var(--muted);font-size:.72rem;margin-top:3px}
+.hb{display:flex;gap:8px;align-items:center;margin:3px 0;font-size:.85rem}.hb span:first-child{width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hb i{display:block;height:12px;background:var(--accent);border-radius:3px;min-width:2px}.hb span:last-child{color:var(--muted)}
+table.t{width:100%;border-collapse:collapse;font-size:.88rem}table.t td,table.t th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
+@media(max-width:700px){#side{width:100%}#main{display:none}#v-archive.open #side{display:none}#v-archive.open #main{display:flex}#back{display:inline-block}#msgs{padding:10px}.msg{max-width:88%}}
+</style>
+</head>
+<body>
+<div id="bar">
+  <h1>Telegram Archive</h1>
+  <nav id="nav">
+    <button data-v="archive" class="on">Archive</button><button data-v="download">Download</button><button data-v="search">Search</button><button data-v="stats">Stats</button><button data-v="tools">Tools</button>
+  </nav>
+  <span id="pill" class="sub">connecting…</span>
+  <button class="ib" id="themeBtn" title="Switch light or dark theme" aria-label="Switch theme">◐</button>
+</div>
+
+<section class="view on" id="v-archive">
+  <aside id="side">
+    <header>
+      <input type="search" id="q" placeholder="Filter chats" aria-label="Filter chats">
+      <div class="tabs" id="ctabs"><button data-t="all" class="on">All</button><button data-t="group">Groups</button><button data-t="user">People</button><button data-t="channel">Channels</button></div>
+    </header>
+    <div id="list"></div>
+  </aside>
+  <section id="main">
+    <div id="top" hidden>
+      <button class="ib" id="back" aria-label="Back to chats">←</button>
+      <div class="ttl"><b id="title"></b><span class="sub" id="sub"></span></div>
+      <input type="date" id="dt" title="Jump to date" aria-label="Jump to date">
+      <button class="ib" id="pinsBtn">Pinned</button>
+      <button class="ib" id="mediaBtn">Media</button>
+      <button class="ib" id="searchBtn" title="Search (press /)">Search</button>
+    </div>
+    <div id="mbody"><div id="msgs"><div id="empty"><h2>Your archive</h2><p>Choose a chat on the left. Nothing here has been downloaded yet? Open the Download tab.</p></div></div>
+    <div id="panel" hidden>
+      <div class="ph"><b id="pt"></b><button class="ib" id="px" aria-label="Close panel">✕</button></div>
+      <input type="search" id="gq" placeholder="Search this chat" aria-label="Search this chat">
+      <div id="pb"></div>
+    </div></div>
+  </section>
+</section>
+
+<section class="view" id="v-download"><div class="page"><div class="wrap">
+  <div class="card" id="loginCard"></div>
+  <div class="card" id="pickCard" hidden>
+    <h2>Choose chats</h2>
+    <div class="row">
+      <input type="search" id="dq" class="grow" placeholder="Filter chats" aria-label="Filter chats">
+      <div class="tabs" id="dtabs"><button data-t="all" class="on">All</button><button data-t="group">Groups</button><button data-t="user">People</button><button data-t="channel">Channels</button></div>
+      <button class="btn sec" id="dreload">Reload</button>
+    </div>
+    <div class="row" style="margin-top:8px"><button class="ib" data-sel="vis">Select shown</button><button class="ib" data-sel="none">Select none</button><button class="ib" data-sel="new">Not archived yet</button><button class="ib" data-sel="old">Already archived</button><span class="sub" id="selcount"></span></div>
+    <div class="dl" id="dlist"></div>
+    <h2 style="margin-top:16px">Settings for this run</h2>
+    <div class="row" id="kinds"></div>
+    <div class="row" style="margin-top:10px">
+      <label class="f">Max file size (MB, 0 = no limit)<input type="number" id="smax" min="0" value="0"></label>
+      <label class="f">Parallel downloads<select id="swork"><option>1</option><option>2</option><option selected>4</option><option>6</option><option>8</option></select></label>
+      <label class="f">Max new messages per chat<input type="number" id="slimit" min="1" placeholder="no limit"></label>
+      <label class="f">Re-check last N days<input type="number" id="sref" min="0" value="0"></label>
+    </div>
+    <div class="row" style="margin-top:10px"><label class="chk"><input type="checkbox" id="sretry"> Download media that failed or was skipped before</label></div>
+    <div class="row" style="margin-top:12px"><button class="btn" id="startBtn">Download selected</button><span id="startMsg" class="sub"></span></div>
+  </div>
+  <div class="card">
+    <h2>Queue</h2>
+    <div class="row"><button class="btn sec" id="pauseBtn">Pause</button><button class="btn sec" id="cancelBtn">Cancel all</button><button class="btn sec" id="clearBtn">Clear finished</button><span id="pausedNote" class="sub"></span></div>
+    <div id="jobs"><p class="sub">Nothing queued.</p></div>
+  </div>
+</div></div></section>
+
+<section class="view" id="v-search"><div class="page"><div class="wrap">
+  <div class="card"><h2>Search every archived chat</h2>
+    <div class="row"><input type="search" id="sq" class="grow" placeholder="Words to find" aria-label="Search all chats"><span class="sub" id="sinfo"></span></div>
+    <div id="sres" style="margin-top:10px"></div>
+  </div>
+</div></div></section>
+
+<section class="view" id="v-stats"><div class="page"><div class="wrap">
+  <div class="card"><div class="row"><h2 style="margin:0">Statistics</h2><select id="statSel" class="grow"></select></div><div id="statBody" style="margin-top:12px"></div></div>
+</div></div></section>
+
+<section class="view" id="v-tools"><div class="page"><div class="wrap">
+  <div class="card"><h2>Archive health</h2><p class="sub">Checks that every downloaded file is present and finds duplicates. Missing files can be downloaded again while you are logged in.</p><div id="health"></div></div>
+  <div class="card"><h2>Export a chat</h2>
+    <div class="row"><select id="exSel" class="grow"></select><select id="exFmt"><option value="html">HTML page</option><option value="csv">CSV (Excel)</option></select><button class="btn" id="exBtn">Export</button></div>
+    <p class="sub">The file is saved inside the chat's folder. For a PDF, open the HTML export and use your browser's Print, then Save as PDF.</p><div id="exOut"></div>
+  </div>
+  <div class="card"><h2>Automatic sync</h2><p class="sub">While this page is running, re-download new messages for every archived chat on a schedule. Needs you to be logged in.</p>
+    <div class="row">
+      <label class="f">Every (minutes, 0 = off)<input type="number" id="aInt" min="0" value="0"></label>
+      <label class="f">Max file size (MB)<input type="number" id="aMax" min="0" value="0"></label>
+      <label class="f">Re-check last N days<input type="number" id="aRef" min="0" value="3"></label>
+    </div>
+    <div class="row" style="margin-top:8px"><button class="btn" id="aSave">Save</button><span class="sub" id="aInfo"></span></div>
+  </div>
+</div></div></section>
+<div id="lb" hidden><img alt=""></div>
+
+<script>
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const KINDS = ['photo','video','video_note','gif','voice','audio','sticker','file'];
+let status = {}, archive = [], dialogs = [], jobs = [], paused = false, view = 'archive';
+const fmtT = d => new Date(d).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const fmtD = d => new Date(d).toLocaleDateString(undefined, { dateStyle: 'medium' });
+const hue = s => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; };
+const size = n => { n = +n || 0; for (const u of ['B','KB','MB','GB','TB']) { if (n < 1024 || u === 'TB') return (u === 'B' ? n.toFixed(0) : n.toFixed(1)) + ' ' + u; n /= 1024; } };
+const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+const nm = c => (String(c.title || '').replace(/[.\s]/g, '') ? c.title : 'Chat ' + (c.id ?? c.dir));
+const fileUrl = (dir, rel) => '/file/' + encodeURIComponent(dir) + '/' + rel.split('/').map(encodeURIComponent).join('/');
+async function api(path, body) {
+  const o = body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+  const r = await fetch(path, o), j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.statusText || 'Request failed');
+  return j;
+}
+
+try { const t = localStorage.getItem('tga-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+$('#themeBtn').onclick = () => {
+  const r = document.documentElement, dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme:dark)').matches;
+  r.dataset.theme = dark ? 'light' : 'dark'; try { localStorage.setItem('tga-theme', r.dataset.theme); } catch (e) {}
+};
+
+$$('#nav button').forEach(b => b.onclick = () => go(b.dataset.v));
+function go(v) {
+  view = v; $$('#nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  $$('.view').forEach(x => x.classList.toggle('on', x.id === 'v-' + v));
+  if (v === 'archive') loadArchive(); if (v === 'download') { drawLogin(); loadDialogs(); } if (v === 'stats') drawStatSel(); if (v === 'tools') drawTools();
+  if (v === 'search') $('#sq').focus();
+}
+
+/* ---------- live events ---------- */
+function connect() {
+  const es = new EventSource('/api/events');
+  es.onmessage = e => {
+    const d = JSON.parse(e.data);
+    if (d.type === 'hello') { setStatus(d.status); setJobs(d); }
+    else if (d.type === 'status') { setStatus(d); }
+    else if (d.type === 'jobs') setJobs(d);
+    else if (d.type === 'archive') { loadArchive(true); if (view === 'download') loadDialogs(); }
+  };
+  es.onerror = () => { $('#pill').textContent = 'reconnecting…'; };
+}
+function setStatus(s) {
+  const was = status.state; status = s;
+  $('#pill').textContent = s.state === 'ready' ? 'Telegram: ' + (s.user ? s.user.name : 'connected') : s.state === 'needs_credentials' ? 'Telegram: set up' : s.state === 'needs_login' ? 'Telegram: not logged in' : s.state === 'error' ? 'Telegram: error' : 'connecting…';
+  if (view === 'download') { drawLogin(); if (s.state === 'ready' && was !== 'ready') loadDialogs(); }
+}
+
+/* ---------- download: login ---------- */
+function drawLogin() {
+  const c = $('#loginCard'), s = status; c.textContent = ''; $('#pickCard').hidden = s.state !== 'ready';
+  const h = el('h2', '', 'Telegram account'); c.append(h);
+  const form = el('div', 'form'), msg = el('div', 'sub');
+  const field = (label, type, id, ph) => { const l = el('label', 'f', label), i = el('input'); i.type = type; i.id = id; if (ph) i.placeholder = ph; l.append(i); form.append(l); return i; };
+  const submit = (label, fn) => { const b = el('button', 'btn', label); b.onclick = async () => { b.disabled = true; msg.textContent = ''; msg.className = 'sub'; try { await fn(); } catch (e) { msg.textContent = e.message; msg.className = 'err'; } b.disabled = false; }; form.append(b); return b; };
+  if (s.state === 'ready') {
+    const r = el('div', 'row'); r.append(el('span', 'ok', 'Logged in as ' + (s.user ? s.user.name + (s.user.username ? ' (@' + s.user.username + ')' : '') : '')));
+    const b = el('button', 'btn sec', 'Log out'); b.onclick = async () => { if (confirm('Log out of Telegram? Your archive stays; you will need your phone to log in again.')) try { await api('/api/logout', {}); } catch (e) { alert(e.message); } };
+    r.append(b); c.append(r); return;
+  }
+  if (s.state === 'needs_credentials') {
+    c.append(Object.assign(el('p', 'sub'), { innerHTML: 'Create an API ID and hash at <b>my.telegram.org</b> under “API development tools”. They are saved only in <b>tg_config.json</b> on this computer.' }));
+    const a = field('API ID', 'text', 'fid'), b = field('API hash', 'password', 'fhash');
+    submit('Save and continue', () => api('/api/credentials', { api_id: a.value, api_hash: b.value }));
+  } else if (s.state === 'needs_login' && s.login_step === 'phone') {
+    const p = field('Phone number (with country code)', 'text', 'fphone', '+639171234567');
+    submit('Send code', () => api('/api/login/phone', { phone: p.value }));
+  } else if (s.state === 'needs_login' && s.login_step === 'code') {
+    c.append(el('p', 'sub', 'Telegram sent a code to your Telegram app or by SMS.'));
+    const k = field('Login code', 'text', 'fcode'); k.autocomplete = 'one-time-code';
+    submit('Log in', () => api('/api/login/code', { code: k.value }));
+  } else if (s.state === 'needs_login' && s.login_step === 'password') {
+    c.append(el('p', 'sub', 'This account has two-step verification turned on.'));
+    const k = field('Two-step password', 'password', 'fpw');
+    submit('Log in', () => api('/api/login/password', { password: k.value }));
+  } else { c.append(el('p', s.state === 'error' ? 'err' : 'sub', s.error || 'Connecting to Telegram…')); if (s.state === 'error') { const b = el('button', 'btn sec', 'Change API ID and hash'); b.onclick = () => { status = { ...status, state: 'needs_credentials' }; drawLogin(); }; c.append(b); } return; }
+  form.append(msg); c.append(form);
+}
+
+/* ---------- download: chat picker ---------- */
+let dtab = 'all'; const sel = new Set();
+async function loadDialogs(force) {
+  if (status.state !== 'ready') return;
+  try { dialogs = (await api('/api/dialogs' + (force ? '?refresh=1' : ''))).dialogs; } catch (e) { $('#startMsg').textContent = e.message; return; }
+  drawDialogs();
+}
+$('#dq').oninput = () => drawDialogs(); $('#dreload').onclick = () => loadDialogs(true);
+$$('#dtabs button').forEach(b => b.onclick = () => { dtab = b.dataset.t; $$('#dtabs button').forEach(x => x.classList.toggle('on', x === b)); drawDialogs(); });
+const shown = () => { const q = $('#dq').value.toLowerCase(); return dialogs.filter(d => (dtab === 'all' || d.type === dtab) && d.name.toLowerCase().includes(q)); };
+function drawDialogs() {
+  const box = $('#dlist'); box.textContent = '';
+  for (const d of shown()) {
+    const r = el('label', 'dr'), c = el('input'); c.type = 'checkbox'; c.checked = sel.has(d.id);
+    c.onchange = () => { c.checked ? sel.add(d.id) : sel.delete(d.id); count(); };
+    const n = el('span', 'nm', d.name), t = el('span', 'badge', d.type === 'user' ? 'person' : d.type);
+    const a = el('span', 'sub', d.archived ? d.archived.count.toLocaleString() + ' msgs · ' + (d.archived.synced ? new Date(d.archived.synced * 1000).toLocaleDateString() : '') : 'not archived');
+    r.append(c, n, t, a); box.append(r);
+  }
+  if (!box.children.length) box.append(el('p', 'sub', 'No chats match.'));
+  count();
+}
+function count() { $('#selcount').textContent = sel.size + ' selected'; }
+$$('[data-sel]').forEach(b => b.onclick = () => {
+  const m = b.dataset.sel;
+  if (m === 'none') sel.clear();
+  else for (const d of (m === 'vis' ? shown() : dialogs.filter(x => m === 'new' ? !x.archived : !!x.archived))) sel.add(d.id);
+  drawDialogs();
+});
+const kd = $('#kinds'); for (const k of KINDS) { const l = el('label', 'chk'), i = el('input'); i.type = 'checkbox'; i.value = k; i.checked = true; l.append(i, ' ' + k.replace('_', ' ')); kd.append(l); }
+function runSettings() {
+  const kinds = $$('#kinds input:checked').map(i => i.value);
+  return { kinds: kinds.length === KINDS.length ? 'all' : kinds, max_mb: +$('#smax').value || 0, workers: +$('#swork').value, limit: $('#slimit').value ? +$('#slimit').value : null, retry: $('#sretry').checked, refresh_days: +$('#sref').value || 0 };
+}
+$('#startBtn').onclick = async () => {
+  const m = $('#startMsg'); m.className = 'sub';
+  if (!sel.size) { m.textContent = 'Select at least one chat.'; return; }
+  try { const r = await api('/api/jobs', { chats: [...sel], settings: runSettings() }); m.textContent = r.added.length ? 'Queued ' + r.added.length + ' chat(s).' : 'Those chats are already queued.'; }
+  catch (e) { m.textContent = e.message; m.className = 'err'; }
+};
+$('#pauseBtn').onclick = () => api(paused ? '/api/jobs/resume' : '/api/jobs/pause', {});
+$('#cancelBtn').onclick = () => api('/api/jobs/cancel', {});
+$('#clearBtn').onclick = () => api('/api/jobs/clear', {});
+
+/* ---------- download: queue ---------- */
+const openLogs = new Set();
+function setJobs(d) { jobs = d.jobs; paused = d.paused; drawJobs(); }
+function drawJobs() {
+  $('#pauseBtn').textContent = paused ? 'Resume' : 'Pause';
+  $('#pausedNote').textContent = paused ? 'Paused. Files already in progress finish first.' : '';
+  const box = $('#jobs'); box.textContent = '';
+  if (!jobs.length) { box.append(el('p', 'sub', 'Nothing queued.')); return; }
+  for (const j of [...jobs].reverse()) {
+    const d = el('div', 'job'), h = el('div', 'row');
+    const t = el('b', 'grow', j.title), b = el('span', 'badge ' + j.status, j.status === 'running' && paused ? 'paused' : j.status);
+    h.append(t, b);
+    if (j.status === 'queued' || j.status === 'running') { const x = el('button', 'ib', 'Cancel'); x.onclick = () => api('/api/jobs/' + j.id + '/cancel', {}); h.append(x); }
+    d.append(h);
+    if (j.status === 'running' || j.status === 'done') {
+      const pr = el('div', 'prog'), i = el('i'); i.style.width = (j.total ? Math.min(100, j.n / j.total * 100) : (j.status === 'done' ? 100 : 0)) + '%'; pr.append(i); d.append(pr);
+      d.append(el('div', 'sub', j.n.toLocaleString() + ' / ' + j.total.toLocaleString() + ' messages · ' + j.files + ' files' + (j.status === 'running' ? ' · ' + size(j.speed) + '/s' : '') + (j.phase ? ' · ' + j.phase : '')));
+      for (const a of j.active) { const r = el('div', 'af'); r.append(el('span', '', a.name), el('span', '', a.tot ? Math.round(a.cur / a.tot * 100) + '% of ' + size(a.tot) : size(a.cur))); d.append(r); }
+    }
+    if (j.error) d.append(el('div', 'err', j.error));
+    if (j.log.length) {
+      const l = el('button', 'ib', openLogs.has(j.id) ? 'Hide log' : 'Show log'); l.style.marginTop = '6px';
+      l.onclick = () => { openLogs.has(j.id) ? openLogs.delete(j.id) : openLogs.add(j.id); drawJobs(); }; d.append(l);
+      if (openLogs.has(j.id)) { const p = el('pre', '', j.log.join('\n')); d.append(p); setTimeout(() => { p.scrollTop = p.scrollHeight; }); }
+    }
+    box.append(d);
+  }
+}
+
+/* ---------- archive: chat list ---------- */
+let ctab = 'all', cur = null, firstId = 0, lastId = 0, hasBefore = false, hasAfter = false, seen = new Set(), refs = {}, shownMsgs = [], busy = false, mode = '', mlimit = 0;
+const urlsAvatar = {};
+async function loadArchive(quiet) {
+  try { archive = (await api('/api/archive')).chats; } catch (e) { return; }
+  drawList(); if (view === 'tools') drawTools(); if (view === 'stats') drawStatSel();
+  if (!quiet && !cur && archive.length === 0) $('#msgs').innerHTML = '<div id="empty"><h2>Nothing archived yet</h2><p>Open the <b>Download</b> tab, log in, and choose chats to save.</p></div>';
+}
+$('#q').oninput = drawList;
+$$('#ctabs button').forEach(b => b.onclick = () => { ctab = b.dataset.t; $$('#ctabs button').forEach(x => x.classList.toggle('on', x === b)); drawList(); });
+function avatar(c) {
+  const av = el('div', 'av' + (c.type !== 'user' ? ' g' : ''), [...String(nm(c))][0] || '?'); av.style.background = 'hsl(' + hue(nm(c)) + ' 42% 36%)';
+  if (c.avatar) { const im = el('img'); im.alt = ''; im.src = fileUrl(c.dir, 'avatar.jpg'); av.textContent = ''; av.append(im); } return av;
+}
+function drawList() {
+  const q = $('#q').value.toLowerCase(), box = $('#list'); box.textContent = '';
+  for (const c of archive) {
+    if ((ctab !== 'all' && c.type !== ctab) || !String(nm(c)).toLowerCase().includes(q)) continue;
+    const d = el('div', 'chat' + (cur && cur.dir === c.dir ? ' on' : '')); d.tabIndex = 0;
+    const ci = el('div', 'ci'); ci.append(el('b', '', nm(c)), el('span', 'sub', c.count.toLocaleString() + ' messages'));
+    d.append(avatar(c), ci); d.onclick = () => openChat(c); d.onkeydown = e => { if (e.key === 'Enter') openChat(c); };
+    box.append(d);
+  }
+}
+
+/* ---------- archive: messages ---------- */
+const OK = new Set(['B','STRONG','I','EM','U','S','DEL','CODE','PRE','A','BLOCKQUOTE','BR']);
+function clean(src, dst) {
+  for (const n of src.childNodes) {
+    if (n.nodeType === 3) dst.append(n.textContent);
+    else if (n.nodeType === 1) {
+      if (['SCRIPT','STYLE'].includes(n.tagName)) continue;
+      if (!OK.has(n.tagName)) { clean(n, dst); continue; }
+      const e = document.createElement(n.tagName.toLowerCase());
+      if (n.tagName === 'A') { const h = n.getAttribute('href') || ''; if (/^(https?:|mailto:|tg:)/i.test(h)) { e.href = h; e.target = '_blank'; e.rel = 'noopener noreferrer'; } }
+      clean(n, e); dst.append(e);
+    }
+  }
+}
+function rich(html) { const o = document.createElement('div'); clean(new DOMParser().parseFromString(html, 'text/html').body, o); return o; }
+$('#lb').onclick = () => { $('#lb').hidden = true; };
+function mediaEl(m) {
+  if (!m.kind) return null;
+  const k = m.kind;
+  if (!m.media) return el('div', 'sub', '[' + k + ' not downloaded]');
+  const u = fileUrl(cur.dir, m.media); let e;
+  if (k === 'photo' || (k === 'sticker' && /\.(webp|png)$/i.test(m.media))) {
+    e = el('img'); e.src = u; e.loading = 'lazy'; e.alt = k; if (k === 'sticker') e.className = 'st'; else e.onclick = () => { $('#lb img').src = u; $('#lb').hidden = false; };
+  } else if (k === 'video' || k === 'video_note' || k === 'gif' || /\.webm$/i.test(m.media)) {
+    e = el('video'); e.src = u; e.controls = true; e.preload = 'none'; if (k === 'video_note') e.className = 'vn'; if (k === 'gif') { e.loop = true; e.muted = true; }
+  } else if (k === 'voice' || k === 'audio') { e = el('audio'); e.src = u; e.controls = true; e.preload = 'none'; }
+  else { e = el('a'); e.href = u; e.download = m.file_name || m.media.split('/').pop(); e.textContent = (/\.tgs$/i.test(m.media) ? 'Animated sticker: ' : '📎 ') + e.download + (m.size ? ' (' + size(m.size) + ')' : ''); }
+  return e;
+}
+function msgEl(m, prev, album) {
+  if (m.service) { const s = el('div', 'svc', fmtT(m.date) + ' · ' + m.sender + ' · ' + m.service); s.id = 'm' + m.id; return s; }
+  const cont = prev && !prev.service && prev.sender === m.sender && !!prev.out === !!m.out && !m.fwd && !m.reply_to && (new Date(m.date) - new Date(prev.date)) < 300000;
+  const d = el('div', 'msg' + (m.out ? ' out' : '') + (cont ? ' cont' : '')); d.id = 'm' + m.id;
+  const add = (t, c, x) => { const e = el(t, c, x); d.append(e); return e; };
+  if (cur.type !== 'user' && !m.out && !cont) add('div', 'who', m.sender || 'Unknown');
+  if (m.fwd) add('div', 'fwd', 'Forwarded from ' + m.fwd);
+  if (m.reply_to) {
+    const r = shownMsgs.find(x => x.id === m.reply_to) || refs[m.reply_to];
+    const e = add('div', 'rep', r ? (r.sender || 'Unknown') + ': ' + ((r.text || (r.kind ? '[' + r.kind + ']' : '')).slice(0, 80)) : 'Reply to a message that is not in the archive');
+    if (r) e.onclick = () => jump(r.id);
+  }
+  const grp = album && album.length > 1 ? album : [m];
+  if (grp.length > 1) {
+    const box = add('div', 'album' + (grp.length >= 5 ? ' c3' : ''));
+    for (const x of grp) { const e = mediaEl(x); if (e) box.append(e); }
+    for (const x of grp.slice(1)) { const a = el('span'); a.id = 'm' + x.id; d.append(a); }
+  } else { const me = mediaEl(m); if (me) d.append(me); }
+  const tx = grp.find(x => x.html || x.text) || m;
+  if (tx.html) { const t = rich(tx.html); t.className = 'txt'; d.append(t); } else if (tx.text) add('div', 'txt', tx.text);
+  if (m.extra) add('div', 'sub', m.extra);
+  if (m.link && m.link.url) {
+    const lp = add('div', 'lp'), a = el('a', '', m.link.title || m.link.site || m.link.url);
+    if (/^https?:/i.test(m.link.url)) { a.href = m.link.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+    lp.append(a); if (m.link.description) lp.append(el('div', '', m.link.description.slice(0, 200)));
+  }
+  const rxm = grp.find(x => x.reactions && x.reactions.length) || m;
+  if (rxm.reactions && rxm.reactions.length) { const r = add('div'); for (const [e, n] of rxm.reactions) r.append(el('span', 'rx', e + ' ' + n)); }
+  add('div', 'tm', (cur.pins && cur.pins.has(m.id) ? 'Pinned · ' : '') + fmtT(m.date) + (m.edited ? ' · edited' : ''));
+  return d;
+}
+function build(list, prev) {
+  const frag = document.createDocumentFragment();
+  for (let i = 0; i < list.length;) {
+    const m = list[i], album = [m]; let j = i + 1;
+    if (m.group && !m.service) while (j < list.length && list[j].group === m.group) album.push(list[j++]);
+    if (!prev || fmtD(prev.date) !== fmtD(m.date)) { frag.append(el('div', 'day', fmtD(m.date))); prev = null; }
+    frag.append(msgEl(m, prev, album)); prev = list[j - 1]; i = j;
+  }
+  return frag;
+}
+function absorb(p) {
+  Object.assign(refs, p.refs || {});
+  const fresh = p.messages.filter(m => !seen.has(m.id)); for (const m of fresh) seen.add(m.id);
+  return fresh;
+}
+async function openChat(c) {
+  cur = c; cur.pins = null; closePanel(); drawList();
+  $('#v-archive').classList.add('open'); $('#top').hidden = false; $('#title').textContent = nm(c); $('#sub').textContent = 'Loading…';
+  $('#msgs').textContent = ''; seen = new Set(); shownMsgs = []; refs = {};
+  let p; try { p = await api('/api/archive/' + encodeURIComponent(c.dir) + '/messages?limit=100'); } catch (e) { $('#sub').textContent = e.message; return; }
+  if (cur !== c) return;
+  const pins = await api('/api/archive/' + encodeURIComponent(c.dir) + '/pins').catch(() => ({ messages: [] }));
+  c.pins = new Set(pins.messages.map(m => m.id)); $('#pinsBtn').hidden = !c.pins.size;
+  const fresh = absorb(p); shownMsgs = fresh; hasBefore = p.has_before; hasAfter = p.has_after;
+  $('#sub').textContent = c.count.toLocaleString() + ' messages'; $('#msgs').append(build(fresh, null));
+  firstId = fresh.length ? fresh[0].id : 0; lastId = fresh.length ? fresh[fresh.length - 1].id : 0;
+  const b = $('#msgs'); b.scrollTop = b.scrollHeight;
+}
+$('#back').onclick = () => $('#v-archive').classList.remove('open');
+$('#msgs').onscroll = async e => {
+  if (!cur || busy) return; const b = e.target, c = cur;
+  if (b.scrollTop < 200 && hasBefore) {
+    busy = true;
+    try {
+      const p = await api('/api/archive/' + encodeURIComponent(c.dir) + '/messages?limit=100&before=' + firstId); if (cur !== c) return;
+      const fresh = absorb(p); hasBefore = p.has_before;
+      if (fresh.length) {
+        shownMsgs = fresh.concat(shownMsgs); const first = b.firstChild, h = b.scrollHeight, frag = build(fresh, null), ld = [...frag.querySelectorAll('.day')].pop();
+        if (first && first.classList.contains('day') && ld && ld.textContent === first.textContent) first.remove();
+        firstId = fresh[0].id; b.prepend(frag); b.scrollTop += b.scrollHeight - h;
+      }
+    } catch (x) {} finally { busy = false; }
+  } else if (b.scrollHeight - b.scrollTop - b.clientHeight < 200 && hasAfter) {
+    busy = true;
+    try {
+      const p = await api('/api/archive/' + encodeURIComponent(c.dir) + '/messages?limit=100&after=' + lastId); if (cur !== c) return;
+      const fresh = absorb(p); hasAfter = p.has_after;
+      if (fresh.length) { const prev = shownMsgs[shownMsgs.length - 1]; shownMsgs = shownMsgs.concat(fresh); lastId = fresh[fresh.length - 1].id; b.append(build(fresh, prev)); }
+    } catch (x) {} finally { busy = false; }
+  }
+};
+async function loadWindow(qs) {
+  const c = cur, p = await api('/api/archive/' + encodeURIComponent(c.dir) + '/messages?limit=100&' + qs); if (cur !== c) return false;
+  seen = new Set(); refs = {}; const fresh = absorb(p); shownMsgs = fresh; hasBefore = p.has_before; hasAfter = p.has_after;
+  const b = $('#msgs'); b.textContent = ''; b.append(build(fresh, null)); firstId = fresh.length ? fresh[0].id : 0; lastId = fresh.length ? fresh[fresh.length - 1].id : 0; return true;
+}
+async function jump(id) {
+  if (!cur) return; let e = document.getElementById('m' + id);
+  if (!e) { if (!(await loadWindow('around=' + id))) return; e = document.getElementById('m' + id); }
+  if (!e) return; e.scrollIntoView({ block: 'center' }); e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); e.addEventListener('animationend', () => e.classList.remove('flash'), { once: true });
+}
+$('#dt').onchange = async e => {
+  if (!cur || !e.target.value) return;
+  await loadWindow('date=' + e.target.value); const first = $('#msgs .msg, #msgs .svc'); if (first) first.scrollIntoView({ block: 'start' });
+};
+
+/* ---------- archive: side panel ---------- */
+function closePanel() { $('#panel').hidden = true; mode = ''; }
+$('#px').onclick = closePanel;
+function openPanel(m) {
+  if (!cur) return; if (mode === m) { closePanel(); return; }
+  mode = m; $('#panel').hidden = false; $('#gq').hidden = m !== 'search';
+  $('#pt').textContent = { search: 'Search this chat', media: 'Media and links', pins: 'Pinned messages' }[m]; $('#pb').textContent = '';
+  if (m === 'search') { $('#gq').focus(); runPanelSearch(); } if (m === 'media') drawMedia(); if (m === 'pins') drawPins();
+}
+$('#searchBtn').onclick = () => openPanel('search'); $('#mediaBtn').onclick = () => openPanel('media'); $('#pinsBtn').onclick = () => openPanel('pins');
+function hit(m, c, withChat) {
+  const d = el('div', 'hit'); d.append(el('b', '', (withChat ? (c.title || c.dir) + ' · ' : '') + (m.sender || 'Unknown') + ' · ' + fmtD(m.date)), el('div', '', m.text ? m.text.slice(0, 140) : '[' + (m.kind || 'message') + ']'));
+  d.onclick = async () => { const ch = archive.find(x => x.dir === (c.dir)); if (ch) { go('archive'); if (!cur || cur.dir !== ch.dir) await openChat(ch); await jump(m.id); if (innerWidth < 900) closePanel(); } }; return d;
+}
+let pst = 0;
+$('#gq').oninput = (() => { let t; return () => { clearTimeout(t); t = setTimeout(runPanelSearch, 250); }; })();
+async function runPanelSearch() {
+  if (mode !== 'search') return; const my = ++pst, s = $('#gq').value.trim(), pb = $('#pb'); pb.textContent = '';
+  if (s.length < 2) { pb.append(el('p', '', 'Type at least 2 characters.')); return; }
+  const r = await api('/api/search?q=' + encodeURIComponent(s) + '&chat=' + encodeURIComponent(cur.dir)).catch(e => ({ results: [], error: e.message })); if (my !== pst) return;
+  pb.textContent = ''; pb.append(el('p', '', r.error || (r.results.length ? r.results.length + ' matches' + (r.results.length >= 100 ? ' (first 100)' : '') : 'No messages contain “' + s + '”.')));
+  for (const m of r.results) pb.append(hit(m, cur, false));
+}
+async function drawPins() {
+  const pb = $('#pb'), p = await api('/api/archive/' + encodeURIComponent(cur.dir) + '/pins'); pb.textContent = '';
+  if (!p.messages.length) pb.append(el('p', '', 'No pinned messages were archived for this chat.')); for (const m of p.messages) pb.append(hit(m, cur, false));
+}
+async function drawMedia(before) {
+  const pb = $('#pb'), c = cur; if (before == null) { pb.textContent = ''; pb.append(el('h3', '', 'Photos and videos'), Object.assign(el('div', 'grid'), { id: 'mgrid' })); }
+  const p = await api('/api/archive/' + encodeURIComponent(c.dir) + '/media' + (before != null ? '?before=' + before : '')); if (cur !== c) return;
+  const g = $('#mgrid'), old = $('#mmore'); if (old) old.remove();
+  for (const m of p.messages) {
+    const u = fileUrl(c.dir, m.media); let e;
+    if (m.kind === 'photo') { e = el('img'); e.src = u; e.loading = 'lazy'; e.alt = 'photo'; } else { e = el('video'); e.src = u + '#t=0.1'; e.preload = 'metadata'; e.muted = true; }
+    e.onclick = async () => { await jump(m.id); }; g.append(e);
+  }
+  if (p.messages.length >= 60) { const b = el('button', 'ib', 'Show more'); b.id = 'mmore'; b.style.margin = '8px 14px'; b.onclick = () => drawMedia(p.messages[p.messages.length - 1].id); pb.append(b); }
+  else if (before == null) {
+    pb.append(el('h3', '', 'Links')); const l = await api('/api/archive/' + encodeURIComponent(c.dir) + '/links');
+    for (const x of l.links) { const a = el('a', 'lk', x.url); a.href = x.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; pb.append(a); }
+  }
+}
+document.addEventListener('keydown', e => {
+  const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+  if (e.key === 'Escape') { if (!$('#lb').hidden) $('#lb').hidden = true; else if (mode) closePanel(); }
+  else if (e.key === '/' && !typing && view === 'archive' && cur) { e.preventDefault(); if (mode !== 'search') openPanel('search'); else $('#gq').focus(); }
+});
+
+/* ---------- search ---------- */
+let sst = 0;
+$('#sq').oninput = (() => { let t; return () => { clearTimeout(t); t = setTimeout(globalSearch, 300); }; })();
+async function globalSearch() {
+  const my = ++sst, s = $('#sq').value.trim(), out = $('#sres'); out.textContent = '';
+  if (s.length < 2) { $('#sinfo').textContent = 'Type at least 2 characters.'; return; }
+  $('#sinfo').textContent = 'Searching…';
+  const r = await api('/api/search?q=' + encodeURIComponent(s)).catch(e => ({ results: [], error: e.message })); if (my !== sst) return;
+  $('#sinfo').textContent = r.error || (r.results.length ? r.results.length + ' matches' + (r.results.length >= 100 ? ' (first 100)' : '') : 'No matches.');
+  for (const m of r.results) out.append(hit(m, { dir: m.dir, title: m.title }, true));
+}
+
+/* ---------- stats ---------- */
+function drawStatSel() {
+  const s = $('#statSel'), keep = s.value; s.textContent = ''; s.append(new Option('All chats', ''));
+  for (const c of archive) s.append(new Option(nm(c), c.dir)); s.value = keep; loadStats();
+}
+$('#statSel').onchange = loadStats;
+function bars(items, labelFn) {
+  const box = el('div'), row = el('div', 'bars'), mx = Math.max(1, ...items.map(i => i.c));
+  for (const i of items) { const b = el('div'); b.style.height = Math.max(2, i.c / mx * 100) + '%'; b.title = labelFn(i) + ': ' + i.c.toLocaleString(); row.append(b); }
+  const ax = el('div', 'axis'); if (items.length) { ax.append(el('span', '', labelFn(items[0])), el('span', '', labelFn(items[items.length - 1]))); }
+  box.append(row, ax); return box;
+}
+function hbars(items, lab, val) {
+  const box = el('div'), mx = Math.max(1, ...items.map(val));
+  for (const i of items) { const r = el('div', 'hb'), b = el('i'); b.style.width = Math.max(2, val(i) / mx * 100) + '%'; const w = el('span'); w.style.flex = '1'; w.append(b); r.append(el('span', '', lab(i)), w, el('span', '', val(i).toLocaleString())); box.append(r); }
+  return box;
+}
+async function loadStats() {
+  const box = $('#statBody'); box.textContent = 'Loading…';
+  let s; try { s = await api('/api/stats' + ($('#statSel').value ? '?chat=' + encodeURIComponent($('#statSel').value) : '')); } catch (e) { box.textContent = e.message; return; }
+  box.textContent = ''; if (!s.total) { box.append(el('p', 'sub', 'No archived messages yet.')); return; }
+  const g = el('div', 'stats'); for (const [k, v] of [['Messages', s.total.toLocaleString()], ['People', s.senders.toLocaleString()], ['First', fmtD(s.first)], ['Latest', fmtD(s.last)], ['Media on disk', size(s.disk)]]) { const c = el('div', 'stat'); c.append(el('b', '', v), el('span', 'sub', k)); g.append(c); }
+  box.append(g);
+  const H = 'font:600 1rem var(--serif);margin:18px 0 4px'; const add = (t, n) => { const h = el('div', '', t); h.style.cssText = H; box.append(h, n); };
+  add('Messages per month', bars(s.months, i => i.k)); add('Last 60 days', bars(s.days, i => i.k.slice(5)));
+  add('Busiest hours (UTC)', bars(s.hours, i => i.k + ':00')); add('Busiest weekdays', bars(s.weekdays, i => ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][+i.k]));
+  add('Top senders', hbars(s.top_senders, i => i.k, i => i.c)); if (s.kinds.length) add('Media by type', hbars(s.kinds, i => i.k.replace('_', ' ') + (i.size ? ' · ' + size(i.size) : ''), i => i.c));
+}
+
+/* ---------- tools ---------- */
+function drawTools() {
+  const ex = $('#exSel'), k = ex.value; ex.textContent = ''; for (const c of archive) ex.append(new Option(nm(c), c.dir)); if (k && archive.some(c => c.dir === k)) ex.value = k;
+  const h = $('#health'); h.textContent = ''; if (!archive.length) { h.append(el('p', 'sub', 'No archived chats yet.')); } else {
+    const t = el('table', 't'); for (const c of archive) {
+      const tr = el('tr'), td = el('td', '', nm(c)), res = el('td', 'sub'), act = el('td'); const b = el('button', 'ib', 'Check'), d = el('button', 'ib', 'Find duplicates'); act.append(b, ' ', d);
+      b.onclick = async () => {
+        res.textContent = 'Checking…'; res.className = 'sub';
+        try {
+          const r = await api('/api/health/' + encodeURIComponent(c.dir)), miss = r.not_downloaded + r.missing_file;
+          res.textContent = r.media_messages + ' media messages · ' + (miss ? miss + ' missing' : 'all present') + (r.orphan_files ? ' · ' + r.orphan_files + ' unreferenced files (' + size(r.orphan_bytes) + ')' : '') + (r.bad_lines ? ' · ' + r.bad_lines + ' unreadable lines' : '') + (r.part_files ? ' · ' + r.part_files + ' unfinished files' : '');
+          res.className = miss || r.bad_lines ? 'err' : 'ok';
+          if (miss && c.id != null) { const f = el('button', 'btn', 'Download missing'); f.style.marginLeft = '8px'; f.onclick = async () => { try { await api('/api/jobs', { chats: [c.id], settings: { kinds: 'all', retry: true } }); go('download'); } catch (e) { alert(e.message); } }; res.append(f); }
+        } catch (e) { res.textContent = e.message; res.className = 'err'; }
+      };
+      d.onclick = async () => {
+        res.textContent = 'Scanning files…'; res.className = 'sub';
+        try { const r = await api('/api/duplicates/' + encodeURIComponent(c.dir)); res.textContent = r.group_count ? r.group_count + ' groups of identical files, ' + size(r.wasted) + ' wasted' : 'No duplicate files.'; res.className = r.group_count ? 'err' : 'ok'; if (r.group_count) res.title = r.groups.slice(0, 10).map(g => g.files.join(', ')).join('\n'); }
+        catch (e) { res.textContent = e.message; res.className = 'err'; }
+      };
+      tr.append(td, res, act); t.append(tr);
+    } h.append(t);
+  }
+  api('/api/schedule').then(s => { $('#aInt').value = s.interval; $('#aMax').value = s.max_mb; $('#aRef').value = s.refresh_days; $('#aInfo').textContent = s.interval ? 'Last run: ' + (s.last_run ? new Date(s.last_run * 1000).toLocaleString() : 'never') + ' · next: ' + new Date(s.next_run * 1000).toLocaleString() : 'Off'; }).catch(() => {});
+}
+$('#exBtn').onclick = async () => {
+  const o = $('#exOut'); o.textContent = 'Exporting…';
+  try { const r = await api('/api/export', { chat: $('#exSel').value, format: $('#exFmt').value }); o.textContent = ''; const a = el('a', '', 'Open ' + r.file); a.href = r.url; a.target = '_blank'; a.style.color = 'var(--accent)'; o.append(a, el('div', 'sub', 'Saved at ' + r.path)); }
+  catch (e) { o.textContent = e.message; o.className = 'err'; }
+};
+$('#aSave').onclick = async () => {
+  try { const s = await api('/api/schedule', { interval: +$('#aInt').value || 0, max_mb: +$('#aMax').value || 0, refresh_days: +$('#aRef').value || 0, kinds: 'all' }); $('#aInfo').className = 'sub'; $('#aInfo').textContent = s.interval ? 'Saved. Next run: ' + new Date(s.next_run * 1000).toLocaleString() : 'Saved. Automatic sync is off.'; }
+  catch (e) { $('#aInfo').textContent = e.message; $('#aInfo').className = 'err'; }
+};
+
+connect(); loadArchive();
+</script>
+</body>
+</html>
