@@ -57,7 +57,7 @@ class Archive:
     def file_path(self, d, rel):
         base = os.path.realpath(self.chat_path(d))
         rel = rel.replace("\\", "/")
-        if not (rel.startswith("media/") or rel in SAFE_FILES):
+        if not (rel.startswith(("media/", "avatars/")) or rel in SAFE_FILES):
             raise KeyError(rel)
         p = os.path.realpath(os.path.join(base, rel))
         if not p.startswith(base + os.sep) or not os.path.isfile(p):

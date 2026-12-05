@@ -38,7 +38,7 @@ python tg_archive.py --web
 This starts a small server that only your own computer can reach, prints a link, and opens it in your browser. Press Ctrl+C in the terminal to stop it. It needs no extra packages.
 
 - **Download:** enter your API ID and hash once, log in with phone, code and two-step password, tick the chats you want, choose media types, size limit, parallel downloads and options, and press Download. You get live progress per chat and per file, pause and resume, cancel, and a log. Errors and Telegram's rate limits show up in the log instead of looking like a freeze.
-- **Archive:** the viewer, built in. Messages load a page at a time, so even very large chats open fast. It has albums, replies, link previews, chat photos, pinned messages, media and links, jump to date, and light and dark themes. It works without being logged in to Telegram.
+- **Archive:** the viewer, built in. Messages load a page at a time, so even very large chats open fast. It has albums, replies, link previews, chat photos, sender profile photos, pinned messages, media and links, jump to date, and light and dark themes. It works without being logged in to Telegram.
 - **Search:** fast full-text search over every archived chat, from a SQLite index that is built and updated automatically.
 - **Stats:** messages per month and day, busiest hours and weekdays, top senders, media by type, and disk use.
 - **Tools:** check that every file is present and download the missing ones, find duplicate files, export a chat to HTML or CSV, and turn on automatic sync on a schedule.
@@ -143,6 +143,7 @@ archive/
     meta.json        title, id, type (group or user)
     pins.json        IDs of currently pinned messages
     avatar.jpg       chat or profile photo, if there is one
+    avatars/         sender profile photos in groups, one <user id>.jpg each
     messages.jsonl   one JSON message per line
     state.json       resume point
     media/           downloaded files

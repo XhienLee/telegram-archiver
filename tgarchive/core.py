@@ -675,6 +675,26 @@ async def refresh_records(client, dialog, gdir, records, days, ctl=None, ui=None
     return changed > 0
 
 
+async def fetch_sender_avatars(client, dialog, gdir, ctl):
+    if dialog.is_user:
+        return
+    records = read_records(os.path.join(gdir, "messages.jsonl"))
+    ids = {r.get("sender_id") for r in records.values() if r.get("sender_id") and not r.get("out")}
+    os.makedirs(os.path.join(gdir, "avatars"), exist_ok=True)
+    for sid in ids:
+        base = os.path.join(gdir, "avatars", str(sid))
+        if os.path.exists(base + ".jpg") or os.path.exists(base + ".none"):
+            continue
+        await ctl.gate()
+        try:
+            ent = await client.get_input_entity(sid)
+            ok = await client.download_profile_photo(ent, file=base + ".jpg", download_big=False)
+        except Exception:
+            continue
+        if not ok:
+            open(base + ".none", "wb").close()
+
+
 async def maintain(client, dialog, gdir, kinds, max_bytes, workers, retry, refresh_days,
                    refresh_avatar, ctl=None, ui=None):
     ui = ui or TerminalUI()
@@ -684,6 +704,7 @@ async def maintain(client, dialog, gdir, kinds, max_bytes, workers, retry, refre
             await client.download_profile_photo(dialog.entity, file=av)
         except Exception as e:
             ui.say(f"  could not download profile photo: {e}")
+    await fetch_sender_avatars(client, dialog, gdir, ctl or Control())
     if not (retry or refresh_days):
         return
     records = read_records(os.path.join(gdir, "messages.jsonl"))
