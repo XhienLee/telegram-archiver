@@ -38,7 +38,7 @@ python tg_archive.py --web
 This starts a small server that only your own computer can reach, prints a link, and opens it in your browser. Press Ctrl+C in the terminal to stop it. It needs no extra packages.
 
 - **Download:** enter your API ID and hash once, log in with phone, code and two-step password, tick the chats you want, choose media types, size limit, parallel downloads and options, and press Download. You get live progress per chat and per file, pause and resume, cancel, and a log. Errors and Telegram's rate limits show up in the log instead of looking like a freeze.
-- **Archive:** the viewer, built in. Messages load a page at a time, so even very large chats open fast. It has albums, replies, link previews, chat photos, sender profile photos, pinned messages, media and links, jump to date, and light and dark themes. It works without being logged in to Telegram.
+- **Archive:** the viewer, built in. Messages load a page at a time, so even very large chats open fast. It has albums, replies, link previews, chat photos, pinned messages, media and links, jump to date, and light and dark themes. It works without being logged in to Telegram.
 - **Search:** fast full-text search over every archived chat, from a SQLite index that is built and updated automatically.
 - **Stats:** messages per month and day, busiest hours and weekdays, top senders, media by type, and disk use.
 - **Tools:** check that every file is present and download the missing ones, find duplicate files, export a chat to HTML or CSV, and turn on automatic sync on a schedule.
@@ -98,6 +98,7 @@ Options can be combined. `--chats` and `--file` add to each other and to `--all*
 | `--max-file-mb` | Skip non-photo files larger than this (0 = no limit) |
 | `--retry-media` | Download media that failed, was skipped by `--media` or `--max-file-mb`, or is missing |
 | `--refresh` | Re-check messages from the last N days for edits, reactions, views, albums and link previews |
+| `--watch` | Keep running and check for new messages every N seconds (default 300, minimum 30) |
 | `--workers` | Parallel downloads, 1 to 8 (default 4) |
 | `--session` | Session file name |
 
@@ -110,6 +111,15 @@ Example: `python tg_archive.py --all --media photo,video --max-file-mb 100 --wor
 - `--retry-media` goes through the saved messages and downloads every file that is not on disk but should be, using the current `--media` and `--max-file-mb` values. After a failed run, or after raising the size limit, run the same command with `--retry-media`.
 - `--refresh 30` re-checks the last 30 days and updates text, edits, reactions and views. Use `--refresh 36500` to re-check everything once. This is also how an archive made with an older version gets album grouping and link previews.
 - Both can be combined with a normal download. Neither changes the resume point.
+
+## Keeping a chat mirrored
+
+```
+python tg_archive.py --all --watch
+python tg_archive.py --chats=Maya --watch 60 --refresh 3
+```
+
+`--watch` runs the same download again every N seconds, so new messages and their media are saved soon after they arrive. Add `--refresh 3` to also pick up recent edits and reactions. If a check fails, for example because the internet dropped, it prints the error and tries again next round. New chats that match `--all` are picked up automatically. Press Ctrl+C to stop; progress is saved. Do not run `--web` at the same time.
 
 ## Chat list file
 
@@ -143,7 +153,6 @@ archive/
     meta.json        title, id, type (group or user)
     pins.json        IDs of currently pinned messages
     avatar.jpg       chat or profile photo, if there is one
-    avatars/         sender profile photos in groups, one <user id>.jpg each
     messages.jsonl   one JSON message per line
     state.json       resume point
     media/           downloaded files
@@ -160,9 +169,9 @@ The index can be deleted at any time. `messages.jsonl` is the real data.
 - Run only one copy of the script at a time, including `--web`, because they share the session file. To download several chats from the command line, put them all in one command or in one list file.
 - Automatic sync runs only while `--web` is running and you are logged in.
 - PDF export is not built in. Open the HTML export and use your browser's Print, then Save as PDF.
-- Edits to old messages are picked up only by `--refresh`.
+- Edits to old messages are picked up only by `--refresh`. The text before each edit that a refresh sees is kept, and the viewer shows it under "edited".
 - Forum topic IDs are saved in `messages.jsonl`, but the viewer does not show topics yet.
-- Deleted messages stay in the archive.
+- Deleted messages stay in the archive. A `--refresh` marks messages from its time window that no longer exist on Telegram as "deleted on Telegram" in the viewer. Messages deleted before they were ever downloaded cannot be recovered.
 - Bots are never included. Channels are included only with `--channels`.
 - Duplicate files are reported, never deleted.
 - Never share or commit `*.session` files. They give full access to your Telegram account.

@@ -104,6 +104,8 @@ label.f{display:flex;flex-direction:column;gap:3px;font-size:.85rem;color:var(--
 .hb{display:flex;gap:8px;align-items:center;margin:3px 0;font-size:.85rem}.hb span:first-child{width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hb i{display:block;height:12px;background:var(--accent);border-radius:3px;min-width:2px}.hb span:last-child{color:var(--muted)}
 table.t{width:100%;border-collapse:collapse;font-size:.88rem}table.t td,table.t th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
 @media(max-width:700px){#side{width:100%}#main{display:none}#v-archive.open #side{display:none}#v-archive.open #main{display:flex}#back{display:inline-block}#msgs{padding:10px 44px}.msg{max-width:88%}}
+.msg.gone{opacity:.78;border-style:dashed}.hl{cursor:pointer;color:var(--accent)}
+.hist{margin-top:4px;padding:6px 8px;border-radius:8px;background:rgba(127,127,127,.12);font-size:.85rem;color:var(--muted)}.hist div{white-space:pre-wrap;padding:2px 0}.hist[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -437,7 +439,14 @@ function msgEl(m, prev, album) {
   }
   const rxm = grp.find(x => x.reactions && x.reactions.length) || m;
   if (rxm.reactions && rxm.reactions.length) { const r = add('div'); for (const [e, n] of rxm.reactions) r.append(el('span', 'rx', e + ' ' + n)); }
-  add('div', 'tm', (cur.pins && cur.pins.has(m.id) ? 'Pinned · ' : '') + fmtT(m.date) + (m.edited ? ' · edited' : ''));
+  const tm = add('div', 'tm', (cur.pins && cur.pins.has(m.id) ? 'Pinned · ' : '') + fmtT(m.date));
+  if (m.deleted) { d.classList.add('gone'); tm.append(' · deleted on Telegram'); }
+  if (m.edited && m.history && m.history.length) {
+    const a = el('a', 'hl', ' · edited (' + m.history.length + ' earlier)'), h = el('div', 'hist'); h.hidden = true; a.tabIndex = 0;
+    for (const v of [...m.history].reverse()) h.append(el('div', '', v.text));
+    a.onclick = () => { h.hidden = !h.hidden; a.textContent = h.hidden ? ' · edited (' + m.history.length + ' earlier)' : ' · hide earlier versions'; };
+    tm.append(a); d.append(h);
+  } else if (m.edited) tm.append(' · edited');
   return d;
 }
 function build(list, prev) {
