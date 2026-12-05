@@ -664,7 +664,8 @@ async def refresh_records(client, dialog, gdir, records, days, ctl=None, ui=None
     ctl = ctl or Control()
     ui = ui or TerminalUI()
     cutoff = datetime.now(timezone.utc) - timedelta(days=days)
-    seen = changed = 0
+    seen = changed = gone = 0
+    alive = set()
     jpath = os.path.join(gdir, "messages.jsonl")
     fields = ("text", "html", "edited", "views", "reactions", "extra", "link", "group", "topic")
     try:
@@ -673,20 +674,34 @@ async def refresh_records(client, dialog, gdir, records, days, ctl=None, ui=None
                 break
             await ctl.gate()
             seen += 1
+            alive.add(m.id)
             old = records.get(m.id)
             if old is None:
                 continue
             new = serialize(m, old.get("kind"), old.get("media"))
+            if old.pop("deleted", None):
+                changed += 1
             if any(old.get(k) != new[k] for k in fields):
+                if new["text"] != old.get("text") and old.get("text"):
+                    old.setdefault("history", []).append(
+                        {"text": old.get("text"), "edited": old.get("edited")})
                 for k in fields:
                     old[k] = new[k]
                 changed += 1
             if seen % 500 == 0:
                 ui.status(f"  refresh: checked {seen} messages, {changed} updated")
+        if seen:
+            cut = cutoff.strftime("%Y-%m-%dT%H:%M:%SZ")
+            now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            for r in records.values():
+                if r["id"] not in alive and not r.get("deleted") and (r.get("date") or "") >= cut:
+                    r["deleted"] = now
+                    gone += 1
+            changed += gone
     finally:
         if changed:
             write_records(jpath, records)
-    ui.say(f"  refresh: checked {seen} messages, {changed} updated")
+    ui.say(f"  refresh: checked {seen} messages, {changed} updated, {gone} newly deleted on Telegram")
     return changed > 0
 
 
