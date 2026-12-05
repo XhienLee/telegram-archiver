@@ -349,6 +349,19 @@ def chat_folder(dialog, out_root):
     return title, os.path.join(out_root, existing[0] if existing else f"{safe_name(title, 60)}{suffix}")
 
 
+async def chat_avatar(client, dialog, gdir, ui, force=False):
+    av = os.path.join(gdir, "avatar.jpg")
+    none = os.path.join(gdir, "avatar.none")
+    if not force and (os.path.exists(av) or os.path.exists(none)):
+        return
+    try:
+        if await client.download_profile_photo(dialog.entity, file=av):
+            return
+        open(none, "wb").close()
+    except Exception as e:
+        ui.say(f"  could not download profile photo: {e}")
+
+
 async def archive_group(client, dialog, out_root, kinds, max_bytes, limit, workers=4, ctl=None, ui=None):
     ctl = ctl or Control()
     ui = ui or TerminalUI()
@@ -360,6 +373,8 @@ async def archive_group(client, dialog, out_root, kinds, max_bytes, limit, worke
     state = load_json(state_path, {"last_id": 0, "count": 0})
     save_json(os.path.join(gdir, "meta.json"),
               {"title": title, "id": dialog.id, "type": chat_type(dialog.entity, True)})
+
+    await chat_avatar(client, dialog, gdir, ui)
 
     total_in_chat = (await client.get_messages(dialog.entity, limit=0)).total
     remaining = max(total_in_chat - state.get("count", 0), 0) if state["last_id"] else total_in_chat
@@ -697,12 +712,8 @@ async def fetch_sender_avatars(client, dialog, gdir, ctl):
 async def maintain(client, dialog, gdir, kinds, max_bytes, workers, retry, refresh_days,
                    refresh_avatar, ctl=None, ui=None):
     ui = ui or TerminalUI()
-    av = os.path.join(gdir, "avatar.jpg")
-    if refresh_avatar or not os.path.exists(av):
-        try:
-            await client.download_profile_photo(dialog.entity, file=av)
-        except Exception as e:
-            ui.say(f"  could not download profile photo: {e}")
+    if refresh_avatar:
+        await chat_avatar(client, dialog, gdir, ui, True)
     await fetch_sender_avatars(client, dialog, gdir, ctl or Control())
     if not (retry or refresh_days):
         return
