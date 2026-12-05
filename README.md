@@ -1,6 +1,6 @@
 # Telegram Archive
 
-Save your Telegram groups and personal chats (messages and media) to a local folder, then browse them offline in a browser with `index.html`.
+Save your Telegram groups, personal chats and channels (messages and media) to a local folder. Use the command line, or the local web interface that downloads, browses, searches and exports everything in your browser.
 
 ## Setup
 
@@ -29,7 +29,30 @@ Save your Telegram groups and personal chats (messages and media) to a local fol
 
 The first run asks for your phone number and login code. The login is stored in `tg_archive_session.session`. Keep that file and `tg_config.json` private. Both are in `.gitignore`.
 
-## Usage
+## Web interface
+
+```
+python tg_archive.py --web
+```
+
+This starts a small server that only your own computer can reach, prints a link, and opens it in your browser. Press Ctrl+C in the terminal to stop it. It needs no extra packages.
+
+- **Download:** enter your API ID and hash once, log in with phone, code and two-step password, tick the chats you want, choose media types, size limit, parallel downloads and options, and press Download. You get live progress per chat and per file, pause and resume, cancel, and a log. Errors and Telegram's rate limits show up in the log instead of looking like a freeze.
+- **Archive:** the viewer, built in. Messages load a page at a time, so even very large chats open fast. It has albums, replies, link previews, chat photos, pinned messages, media and links, jump to date, and light and dark themes. It works without being logged in to Telegram.
+- **Search:** fast full-text search over every archived chat, from a SQLite index that is built and updated automatically.
+- **Stats:** messages per month and day, busiest hours and weekdays, top senders, media by type, and disk use.
+- **Tools:** check that every file is present and download the missing ones, find duplicate files, export a chat to HTML or CSV, and turn on automatic sync on a schedule.
+
+Options: `--port 9000` to change the port (default 8765), `--no-browser` to not open the browser, `--out folder` to choose the archive folder.
+
+Safety:
+
+- The server listens on `127.0.0.1` only. The link contains a random token that changes every time you start it. It is turned into a cookie, and every request must carry it, so other websites open in your browser cannot use the server.
+- The API hash and session stay on disk. They are never sent to the page.
+- Only files inside the archive's media folders, chat photos and exports are served, and files that could run scripts are sent as downloads.
+- Do not run the command-line script at the same time as `--web`. They share one Telegram session file.
+
+## Command line
 
 List your chats with their IDs:
 
@@ -105,9 +128,9 @@ Family Group
 - A name matches any chat whose title contains it, ignoring case.
 - Copy `chats.example.txt` to `chats.txt` and edit it. `chats.txt` is listed in `.gitignore` so your chat list stays private.
 
-## Viewing the archive
+## Viewing the archive without the web interface
 
-Open `index.html` in a browser, click **Open archive folder**, and choose the output folder (`archive` by default), the one that holds a subfolder per chat. Everything is read inside the browser and nothing is uploaded.
+You can also use the plain offline viewer: open `index.html` in a browser, click **Open archive folder**, and choose the output folder (`archive` by default), the one that holds a subfolder per chat. Everything is read inside the browser and nothing is uploaded.
 
 The viewer shows photo albums as one message, link previews and chat photos. It has chat filtering, search in one chat or all chats, a media and links panel, pinned messages, jump to date, reply jumping, and a light/dark theme.
 
@@ -122,14 +145,33 @@ archive/
     messages.jsonl   one JSON message per line
     state.json       resume point
     media/           downloaded files
+    export.html      created by Tools, Export (also export.csv)
+  index.sqlite       search and paging index, rebuilt automatically
+  webui.json         web interface settings (automatic sync)
 ```
+
+The index can be deleted at any time. `messages.jsonl` is the real data.
 
 ## Notes
 
 - Re-running only fetches new messages. If a run is interrupted, run it again to continue. Unfinished files are never treated as complete.
-- Run only one copy of the script at a time, because they share the session file. To download several chats, put them all in one command or in one list file.
+- Run only one copy of the script at a time, including `--web`, because they share the session file. To download several chats from the command line, put them all in one command or in one list file.
+- Automatic sync runs only while `--web` is running and you are logged in.
+- PDF export is not built in. Open the HTML export and use your browser's Print, then Save as PDF.
 - Edits to old messages are picked up only by `--refresh`.
 - Forum topic IDs are saved in `messages.jsonl`, but the viewer does not show topics yet.
 - Deleted messages stay in the archive.
 - Bots are never included. Channels are included only with `--channels`.
+- Duplicate files are reported, never deleted.
 - Never share or commit `*.session` files. They give full access to your Telegram account.
+
+## Project files
+
+```
+tg_archive.py        command line and --web entry point
+tgarchive/core.py    downloading, retry, refresh, list files
+tgarchive/index.py   SQLite index, search, stats, health, export
+tgarchive/web.py     local server, login, queue, scheduler
+tgarchive/ui.html    the web interface
+index.html           plain offline viewer (folder picker)
+```
