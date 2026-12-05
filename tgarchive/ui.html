@@ -50,6 +50,8 @@ label.f{display:flex;flex-direction:column;gap:3px;font-size:.85rem;color:var(--
 .badge.running{color:var(--accent);border-color:var(--accent)}.badge.done{color:var(--good);border-color:var(--good)}.badge.error{color:var(--bad);border-color:var(--bad)}
 .prog{height:8px;border-radius:99px;background:var(--bg);border:1px solid var(--line);overflow:hidden;margin:6px 0}
 .prog i{display:block;height:100%;background:var(--accent);width:0;transition:width .2s}
+.prog.live i{background-image:linear-gradient(45deg,rgba(255,255,255,.22) 25%,transparent 25% 50%,rgba(255,255,255,.22) 50% 75%,transparent 75%);background-size:16px 16px;animation:mv 1s linear infinite}@keyframes mv{to{background-position:16px 0}}
+.sav{width:22px;height:22px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:6px}
 .job{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-top:8px;background:var(--bg)}
 .job pre{max-height:160px;overflow:auto;margin:6px 0 0;font:12px/1.4 ui-monospace,Consolas,monospace;white-space:pre-wrap;color:var(--muted)}
 .af{font-size:.8rem;color:var(--muted);display:flex;gap:8px}.af span:first-child{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -160,7 +162,7 @@ table.t{width:100%;border-collapse:collapse;font-size:.88rem}table.t td,table.t 
       <label class="f">Max new messages per chat<input type="number" id="slimit" min="1" placeholder="no limit"></label>
       <label class="f">Re-check last N days<input type="number" id="sref" min="0" value="0"></label>
     </div>
-    <div class="row" style="margin-top:10px"><label class="chk"><input type="checkbox" id="sretry"> Download media that failed or was skipped before</label></div>
+    <div class="row" style="margin-top:10px"><label class="chk"><input type="checkbox" id="sretry" checked> Download media that failed or was skipped before</label></div>
     <div class="row" style="margin-top:12px"><button class="btn" id="startBtn">Download selected</button><span id="startMsg" class="sub"></span></div>
   </div>
   <div class="card">
@@ -336,7 +338,7 @@ function drawJobs() {
     if (j.status === 'queued' || j.status === 'running') { const x = el('button', 'ib', 'Cancel'); x.onclick = () => api('/api/jobs/' + j.id + '/cancel', {}); h.append(x); }
     d.append(h);
     if (j.status === 'running' || j.status === 'done') {
-      const pr = el('div', 'prog'), i = el('i'); i.style.width = (j.total ? Math.min(100, j.n / j.total * 100) : (j.status === 'done' ? 100 : 0)) + '%'; pr.append(i); d.append(pr);
+      const pc = j.total ? Math.min(100, j.n / j.total * 100) : (j.status === 'done' ? 100 : 0), pr = el('div', 'prog' + (j.status === 'running' && !paused ? ' live' : '')), i = el('i'); i.style.width = pc + '%'; pr.append(i); d.append(el('b', '', Math.round(pc) + '%'), pr);
       d.append(el('div', 'sub', j.n.toLocaleString() + ' / ' + j.total.toLocaleString() + ' messages · ' + j.files + ' files' + (j.status === 'running' ? ' · ' + size(j.speed) + '/s' + (j.eta != null ? ' · ETA ' + eta(j.eta) : '') : '') + (j.phase ? ' · ' + j.phase : '')));
       for (const a of j.active) { const r = el('div', 'af'); r.append(el('span', '', a.name), el('span', '', a.tot ? Math.round(a.cur / a.tot * 100) + '% of ' + size(a.tot) : size(a.cur))); d.append(r); }
     }
@@ -400,6 +402,7 @@ function mediaEl(m) {
     e = el('video'); e.src = u; e.controls = true; e.preload = 'none'; if (k === 'video_note') e.className = 'vn'; if (k === 'gif') { e.loop = true; e.muted = true; }
   } else if (k === 'voice' || k === 'audio') { e = el('audio'); e.src = u; e.controls = true; e.preload = 'none'; }
   else { e = el('a'); e.href = u; e.download = m.file_name || m.media.split('/').pop(); e.textContent = (/\.tgs$/i.test(m.media) ? 'Animated sticker: ' : '📎 ') + e.download + (m.size ? ' (' + size(m.size) + ')' : ''); }
+  e.onerror = () => e.replaceWith(el('div', 'sub', '[' + k + ' file missing]'));
   return e;
 }
 function msgEl(m, prev, album) {
@@ -407,7 +410,7 @@ function msgEl(m, prev, album) {
   const cont = prev && !prev.service && prev.sender === m.sender && !!prev.out === !!m.out && !m.fwd && !m.reply_to && (new Date(m.date) - new Date(prev.date)) < 300000;
   const d = el('div', 'msg' + (m.out ? ' out' : '') + (cont ? ' cont' : '')); d.id = 'm' + m.id;
   const add = (t, c, x) => { const e = el(t, c, x); d.append(e); return e; };
-  if (cur.type !== 'user' && !m.out && !cont) add('div', 'who', m.sender || 'Unknown');
+  if (cur.type !== 'user' && !m.out && !cont) { const w = add('div', 'who'); if (m.sender_id != null) { const im = el('img', 'sav'); im.src = fileUrl(cur.dir, 'avatars/' + m.sender_id + '.jpg'); im.onerror = () => im.remove(); w.append(im); } w.append(m.sender || 'Unknown'); }
   if (m.fwd) add('div', 'fwd', 'Forwarded from ' + m.fwd);
   if (m.reply_to) {
     const r = shownMsgs.find(x => x.id === m.reply_to) || refs[m.reply_to];
